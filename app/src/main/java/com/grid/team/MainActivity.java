@@ -1430,7 +1430,7 @@ toolbar.addView(weatherText, new LinearLayout.LayoutParams(dp(90), dp(48)));
                     "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=" + GRID_API_KEY,
                     payload, "");
                android.util.Log.e("GRID-CLOUD", "Firebase UID: " + auth.optString("localId"));
-                7cloudCompleteAuthenticated(auth, email == null ? "" : email);
+                cloudCompleteAuthenticated(auth, email == null ? "" : email);
             } catch (Exception error) {
                 runOnUiThread(() -> {
                     cloudBusy = false;
