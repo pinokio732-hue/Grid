@@ -686,7 +686,7 @@ function partKey(s){return String(s||'').trim().normalize('NFKC').toUpperCase().
 function partPhoto(parent,data,label){if(typeof data!=='string'||!data.startsWith('data:image/jpeg;base64,'))return;const img=partNode(parent,'img');img.src=data;img.alt=label;img.style.cssText='display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;background:#102536;margin:8px 0';img.onclick=()=>{const dialog=document.createElement('dialog');dialog.style.cssText='width:96vw;max-width:96vw;background:#102536;color:white;padding:8px;border:1px solid #fff8';const close=partButton(dialog,'✕',()=>dialog.close());const big=partNode(dialog,'img');big.src=data;big.alt=label;big.style.cssText='width:100%;height:auto';dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();};}
 async function partsCatalog(){
  const w=partWords[lang]||partWords.ru,uid=user?.uid,host=partPage('🔧 '+w[0],()=>show(home));
- partNode(host,'p',w[24]);partButton(host,'＋ '+w[1],()=>partForm());
+ partNode(host,'p',w[24]);partButton(host,'＋ '+w[1],()=>partForm());partButton(host,'📷 '+qrWords()[0],qrPage);
  const input=partNode(host,'input');input.type='search';input.placeholder=w[2];input.setAttribute('aria-label',w[2]);
  const results=partNode(host,'div');partNode(results,'p',w[10]);
  try{const snap=await getDocsFromServer(collection(db,'parts'));if(!partStill(host,uid))return;
@@ -711,10 +711,10 @@ async function partCompress(file){
  for(let attempt=0;attempt<7;attempt++){const ratio=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const quality of [.84,.72,.60,.48]){const data=canvas.toDataURL('image/jpeg',quality);if(data.startsWith('data:image/jpeg;base64,')&&data.length<=350000)return data;}max=Math.round(max*.78);}
  throw Error('photo');}finally{URL.revokeObjectURL(url);}
 }
-function partForm(existing=null,initial=['','']){
+function partForm(existing=null,initial=['',''],prefill=''){
  const w=partWords[lang]||partWords.ru,uid=user?.uid,host=partPage(existing?w[17]:w[1],()=>existing?partDetails(existing.id):partsCatalog());
  function control(label,value,max,multi=false){const l=partNode(host,'label',label);const e=partNode(l,multi?'textarea':'input');e.value=value||'';e.maxLength=max;return e;}
- const number=control(w[3],existing?.number,100),name=control(w[4],existing?.name,200),description=control(w[5],existing?.description,2000,true);number.readOnly=!!existing;
+ const number=control(w[3],existing?.number||prefill,100),name=control(w[4],existing?.name,200),description=control(w[5],existing?.description,2000,true);number.readOnly=!!existing;
  const photos=initial.slice(),busy=[false,false],controls=[],previews=[];let saving=false;
  for(let i=0;i<2;i++){
   const box=partNode(host,'div');box.className='panel';partNode(box,'p',w[6+i]);const preview=partNode(box,'div');previews.push(preview);
@@ -735,6 +735,21 @@ function partForm(existing=null,initial=['','']){
   }catch(e){if(partStill(host,uid)){alert(e.message==='PART_EXISTS'?w[13]:e.message==='PART_CHANGED'?w[22]:'Firebase: '+(e.code||e.message));}}
   finally{saving=false;save.disabled=false;save.textContent=w[9];[number,name,description,...controls].forEach(e=>e.disabled=false);}
  });
+}
+
+
+function qrWords(){return ({ru:['Сканировать QR','Камера','Фото QR','Введите или проверьте номер на наклейке','Найти','QR не найден или сканер недоступен. Введите номер вручную.','Выберите деталь','Добавить новую деталь','Код считан: ','Остановить камеру'],en:['Scan QR','Camera','QR photo','Enter or verify label number','Find','QR not found or scanner unavailable. Enter number manually.','Select part','Add new part','Decoded: ','Stop camera'],de:['QR scannen','Kamera','QR-Foto','Nummer auf Etikett prüfen oder eingeben','Suchen','QR nicht gefunden oder Scanner nicht verfügbar. Nummer manuell eingeben.','Teil auswählen','Neues Teil hinzufügen','Gelesen: ','Kamera stoppen'],lv:['Skenēt QR','Kamera','QR foto','Ievadiet vai pārbaudiet numuru uz etiķetes','Meklēt','QR nav atrasts vai skeneris nav pieejams. Ievadiet numuru manuāli.','Izvēlieties detaļu','Pievienot jaunu detaļu','Nolasīts: ','Apturēt kameru']})[lang]||[];}
+async function qrPage(){
+ const w=qrWords(),uid=user?.uid,host=partPage('📷 '+w[0],partsCatalog),status=partNode(host,'p'),input=partNode(host,'input');input.placeholder=w[3];input.maxLength=100;
+ const video=partNode(host,'video');video.playsInline=true;video.muted=true;video.style.cssText='width:100%;display:none';let stream=null,active=false,frame=0,epoch=0;
+ function stop(){epoch++;active=false;cancelAnimationFrame(frame);stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.style.display='none';}
+ const observer=new MutationObserver(()=>{if(!host.isConnected){stop();observer.disconnect();}});observer.observe(screen,{childList:true,subtree:true});
+ const detector=()=>{if(!('BarcodeDetector' in window))throw Error('unsupported');return new BarcodeDetector({formats:['qr_code']});};
+ function decoded(value){stop();status.textContent=w[8]+value;input.value=String(value).slice(0,100);search();}
+ partButton(host,w[1],async()=>{stop();const token=epoch;try{const d=detector();const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(token!==epoch||!partStill(host,uid)){st.getTracks().forEach(t=>t.stop());return;}stream=st;video.srcObject=st;video.style.display='block';await video.play();if(token!==epoch)return;active=true;const tick=async()=>{if(!active||token!==epoch||!partStill(host,uid)){return;}try{const hits=await d.detect(video);if(token!==epoch)return;if(hits.length){decoded(hits[0].rawValue);return;}}catch(e){}if(active&&token===epoch)frame=requestAnimationFrame(tick);};tick();}catch(e){if(token===epoch){stop();status.textContent=w[5];}}});
+ partButton(host,w[9],stop);partNode(host,'p',w[2]);const file=partNode(host,'input');file.type='file';file.accept='image/*';let labelPhoto='';file.onchange=async()=>{stop();const f=file.files?.[0];if(!f)return;try{labelPhoto=await partCompress(f);}catch(e){labelPhoto='';}try{const d=detector(),bmp=await createImageBitmap(f);try{const hits=await d.detect(bmp);if(!partStill(host,uid))return;if(hits.length)decoded(hits[0].rawValue);else status.textContent=w[5];}finally{bmp.close();}}catch(e){status.textContent=w[5];}};
+ const results=partNode(host,'div');let seq=0;async function search(){stop();const token=++seq,k=partKey(input.value);results.replaceChildren();if(!k)return;try{const snap=await getDocsFromServer(collection(db,'parts'));if(token!==seq||!partStill(host,uid))return;const rows=snap.docs.map(d=>({...d.data(),id:d.id})).filter(p=>{const n=partKey(p.number);return n===k||n.startsWith(k+'-');});if(rows.length)partNode(results,'p',w[6]);for(const p of rows)partButton(results,p.number+' — '+p.name,()=>partDetails(p.id));partButton(results,w[7],()=>partForm(null,['',labelPhoto],input.value.trim()));}catch(e){partNode(results,'p','Firebase: '+(e.code||e.message));}}
+ partButton(host,w[4],search);
 }
 
 getRedirectResult(auth).catch(fail);
