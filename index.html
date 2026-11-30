@@ -114,6 +114,7 @@ function home(){
   btn(t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
   btn(pdfWords[lang][0],()=>show(pdfMenu));
   btn("👷 "+workerWords[lang][0],()=>show(()=>workerStats()));
+  btn("🔧 "+partWords[lang][0],()=>show(partsCatalog));
   btn(t(4),()=>show(languages));
   btn("🎮 "+(gameWords[lang]||gameWords.ru)[0],()=>show(gridGames));
   if(importing){text(importProgress);}
@@ -670,8 +671,74 @@ function gridFlight(){
  canvas.addEventListener('pointerdown',e=>{e.preventDefault();flap()});document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();raf=requestAnimationFrame(tick);
 }
 
+const partWords={
+ru:['SAP — ЗАПЧАСТИ','Добавить деталь','Поиск по SAP или названию','SAP-номер','Название детали','Описание / место установки','Фото детали','Фото маркировки','Выбрать или сделать фото','Сохранить','Загрузка…','Нет деталей','Номер и название обязательны','Такой SAP-номер уже существует','Деталь сохранена','Копировать SAP-номер','Номер скопирован','Редактировать','Ошибка обработки фото. Попробуйте другое фото.','Убрать фото','Сохранение…','Деталь не найдена','Данные изменились. Откройте деталь заново.','Фото сжимаются; проверьте читаемость номера.','Общий каталог для всех участников GRID','Не удалось скопировать. Выделите номер вручную.'],
+en:['SAP — SPARE PARTS','Add part','Search by SAP or name','SAP number','Part name','Description / installation location','Part photo','Label photo','Choose or take a photo','Save','Loading…','No parts','Number and name are required','This SAP number already exists','Part saved','Copy SAP number','Number copied','Edit','Could not process photo. Try another photo.','Remove photo','Saving…','Part not found','Data changed. Reopen the part.','Photos are compressed; check that numbers are legible.','Shared catalog for all GRID members','Copy failed. Select the number manually.'],
+de:['SAP — ERSATZTEILE','Teil hinzufügen','Nach SAP oder Namen suchen','SAP-Nummer','Teilename','Beschreibung / Einbauort','Foto des Teils','Foto der Kennzeichnung','Foto auswählen oder aufnehmen','Speichern','Lädt…','Keine Teile','Nummer und Name sind erforderlich','Diese SAP-Nummer existiert bereits','Teil gespeichert','SAP-Nummer kopieren','Nummer kopiert','Bearbeiten','Foto konnte nicht verarbeitet werden. Anderes Foto versuchen.','Foto entfernen','Speichern…','Teil nicht gefunden','Daten wurden geändert. Teil erneut öffnen.','Fotos werden komprimiert; Lesbarkeit prüfen.','Gemeinsamer Katalog für alle GRID-Mitglieder','Kopieren fehlgeschlagen. Nummer manuell markieren.'],
+lv:['SAP — REZERVES DAĻAS','Pievienot detaļu','Meklēt pēc SAP vai nosaukuma','SAP numurs','Detaļas nosaukums','Apraksts / uzstādīšanas vieta','Detaļas foto','Marķējuma foto','Izvēlēties vai uzņemt foto','Saglabāt','Ielādē…','Nav detaļu','Numurs un nosaukums ir obligāti','Šāds SAP numurs jau pastāv','Detaļa saglabāta','Kopēt SAP numuru','Numurs nokopēts','Rediģēt','Foto neizdevās apstrādāt. Izmēģiniet citu foto.','Noņemt foto','Saglabā…','Detaļa nav atrasta','Dati ir mainīti. Atveriet detaļu vēlreiz.','Foto tiek saspiesti; pārbaudiet numura salasāmību.','Kopīgs katalogs visiem GRID dalībniekiem','Neizdevās kopēt. Atlasiet numuru manuāli.']};
+// Keep the catalog form intact when unrelated task/member snapshots arrive.
+function partsHold(){}
+function partNode(parent,tag,value=''){const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;}
+function partButton(parent,label,fn){const b=partNode(parent,'button',label);b.type='button';b.onclick=fn;return b;}
+function partPage(title,goBack){view=partsHold;clear();const host=partNode(screen,'section');partButton(host,'← '+t(5),goBack);partNode(host,'h2',title);return host;}
+function partStill(host,uid){return host.isConnected&&view===partsHold&&user?.uid===uid;}
+function partKey(s){return String(s||'').trim().normalize('NFKC').toUpperCase().replace(/\s+/g,'');}
+function partPhoto(parent,data,label){if(typeof data!=='string'||!data.startsWith('data:image/jpeg;base64,'))return;const img=partNode(parent,'img');img.src=data;img.alt=label;img.style.cssText='display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;background:#102536;margin:8px 0';img.onclick=()=>{const dialog=document.createElement('dialog');dialog.style.cssText='width:96vw;max-width:96vw;background:#102536;color:white;padding:8px;border:1px solid #fff8';const close=partButton(dialog,'✕',()=>dialog.close());const big=partNode(dialog,'img');big.src=data;big.alt=label;big.style.cssText='width:100%;height:auto';dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();};}
+async function partsCatalog(){
+ const w=partWords[lang]||partWords.ru,uid=user?.uid,host=partPage('🔧 '+w[0],()=>show(home));
+ partNode(host,'p',w[24]);partButton(host,'＋ '+w[1],()=>partForm());
+ const input=partNode(host,'input');input.type='search';input.placeholder=w[2];input.setAttribute('aria-label',w[2]);
+ const results=partNode(host,'div');partNode(results,'p',w[10]);
+ try{const snap=await getDocsFromServer(collection(db,'parts'));if(!partStill(host,uid))return;
+ const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.number).localeCompare(String(b.number),lang,{numeric:true}));
+ const render=()=>{results.replaceChildren();const q=input.value.trim().toLowerCase(),k=partKey(q);const found=rows.filter(p=>!q||partKey(p.number).includes(k)||String(p.name+' '+(p.description||'')).toLowerCase().includes(q));if(!found.length)partNode(results,'p',w[11]);for(const p of found){partButton(results,String(p.number)+' — '+String(p.name),()=>partDetails(p.id));}};
+ input.oninput=render;render();
+ }catch(e){if(partStill(host,uid)){results.replaceChildren();partNode(results,'p','Firebase: '+(e.code||e.message));}}
+}
+async function partDetails(id){
+ const w=partWords[lang]||partWords.ru,uid=user?.uid,host=partPage('🔧 '+w[0],partsCatalog),body=partNode(host,'div');partNode(body,'p',w[10]);
+ try{const [snap,pics]=await Promise.all([getDocFromServer(doc(db,'parts',id)),getDocFromServer(doc(db,'parts',id,'media','photos'))]);if(!partStill(host,uid))return;body.replaceChildren();if(!snap.exists()){partNode(body,'p',w[21]);return;}const p={...snap.data(),id},photos=pics.data()||{};
+ partNode(body,'h2',String(p.number));partNode(body,'h3',String(p.name));if(p.description)partNode(body,'p',String(p.description));
+ partButton(body,w[15],async()=>{try{await navigator.clipboard.writeText(String(p.number));alert(w[16]);}catch(e){alert(w[25]);}});
+ [photos.photo1,photos.photo2].forEach((data,i)=>{if(data){partNode(body,'p',w[6+i]);partPhoto(body,data,w[6+i]);}});
+ partButton(body,w[17],()=>partForm(p,[photos.photo1||'',photos.photo2||'']));
+ }catch(e){if(partStill(host,uid)){body.replaceChildren();partNode(body,'p','Firebase: '+(e.code||e.message));}}
+}
+async function partCompress(file){
+ if(!file||!file.type.startsWith('image/')||file.size>30*1024*1024)throw Error('photo');
+ const url=URL.createObjectURL(file);try{const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url;});if(!img.naturalWidth||!img.naturalHeight)throw Error('photo');
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('canvas');let max=1600;
+ for(let attempt=0;attempt<7;attempt++){const ratio=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);for(const quality of [.84,.72,.60,.48]){const data=canvas.toDataURL('image/jpeg',quality);if(data.startsWith('data:image/jpeg;base64,')&&data.length<=350000)return data;}max=Math.round(max*.78);}
+ throw Error('photo');}finally{URL.revokeObjectURL(url);}
+}
+function partForm(existing=null,initial=['','']){
+ const w=partWords[lang]||partWords.ru,uid=user?.uid,host=partPage(existing?w[17]:w[1],()=>existing?partDetails(existing.id):partsCatalog());
+ function control(label,value,max,multi=false){const l=partNode(host,'label',label);const e=partNode(l,multi?'textarea':'input');e.value=value||'';e.maxLength=max;return e;}
+ const number=control(w[3],existing?.number,100),name=control(w[4],existing?.name,200),description=control(w[5],existing?.description,2000,true);number.readOnly=!!existing;
+ const photos=initial.slice(),busy=[false,false],controls=[],previews=[];let saving=false;
+ for(let i=0;i<2;i++){
+  const box=partNode(host,'div');box.className='panel';partNode(box,'p',w[6+i]);const preview=partNode(box,'div');previews.push(preview);
+  const input=partNode(box,'input');input.type='file';input.accept='image/*';input.setAttribute('aria-label',w[8]+' — '+w[6+i]);controls.push(input);
+  const refresh=()=>{preview.replaceChildren();if(photos[i])partPhoto(preview,photos[i],w[6+i]);};refresh();
+  const remove=partButton(box,w[19],()=>{if(saving||busy[i])return;photos[i]='';input.value='';refresh();});controls.push(remove);
+  input.onchange=async()=>{const f=input.files?.[0];if(!f||saving)return;busy[i]=true;input.disabled=true;remove.disabled=true;save.disabled=true;try{photos[i]=await partCompress(f);if(partStill(host,uid))refresh();}catch(e){if(partStill(host,uid))alert(w[18]);}finally{input.value='';busy[i]=false;input.disabled=false;remove.disabled=false;save.disabled=busy.some(Boolean)||saving;}};
+ }
+ partNode(host,'p',w[23]);
+ const save=partButton(host,w[9],async()=>{
+  if(saving||busy.some(Boolean)||!partStill(host,uid))return;
+  const n=number.value.trim(),nm=name.value.trim(),desc=description.value.trim();if(!partKey(n)||!nm){alert(w[12]);return;}
+  saving=true;save.disabled=true;save.textContent=w[20];[number,name,description,...controls].forEach(e=>e.disabled=true);
+  try{const id=existing?.id||await hashId('GRID-SAP-v1|'+partKey(n));const ref=doc(db,'parts',id),media=doc(db,'parts',id,'media','photos');const now=new Date().toISOString();
+   await runTransaction(db,async tx=>{if(user?.uid!==uid)throw Error('GRID_AUTH_CHANGED');const old=await tx.get(ref);if(!existing&&old.exists())throw Error('PART_EXISTS');if(existing&&(!old.exists()||old.data().updatedAt!==existing.updatedAt))throw Error('PART_CHANGED');
+    const data={number:n,name:nm,description:desc,updatedAt:now,updatedBy:uid};if(!existing){data.createdAt=now;data.createdBy=uid;}tx.set(ref,data,{merge:!!existing});tx.set(media,{photo1:photos[0]||'',photo2:photos[1]||''});});
+   if(partStill(host,uid)){alert(w[14]);partDetails(id);}
+  }catch(e){if(partStill(host,uid)){alert(e.message==='PART_EXISTS'?w[13]:e.message==='PART_CHANGED'?w[22]:'Firebase: '+(e.code||e.message));}}
+  finally{saving=false;save.disabled=false;save.textContent=w[9];[number,name,description,...controls].forEach(e=>e.disabled=false);}
+ });
+}
+
 getRedirectResult(auth).catch(fail);
-onAuthStateChanged(auth,u=>{document.getElementById('grid-pdf-report')?.remove();if(unsubscribe){unsubscribe();unsubscribe=null}if(memberUnsubscribe){memberUnsubscribe();memberUnsubscribe=null}members=[];memberListDenied=false;user=u;ready=false;if(!u){signedOut();return}clear();text(tr('Подключение к Firestore…'));memberUnsubscribe=onSnapshot(collection(db,'members'),snap=>{if(user?.uid!==u.uid)return;members=snap.docs.map(d=>({...d.data(),id:d.id}));memberListDenied=false;if(ready)show(view)},()=>{if(user?.uid!==u.uid)return;memberListDenied=true;getDocFromServer(doc(db,'members',u.uid)).then(d=>{if(user?.uid!==u.uid)return;if(d.exists())members=[{...d.data(),id:d.id}];if(ready)show(view)}).catch(()=>{if(ready&&user?.uid===u.uid)show(view)})});unsubscribe=onSnapshot(collection(db,'tasks'),snapshot=>{allJobs=snapshot.docs.map(d=>({id:d.id,...d.data()}));jobs=allJobs.filter(j=>!j.deleted).sort((a,b)=>(a.turbine||'').localeCompare(b.turbine||'')||(a.name||'').localeCompare(b.name||''));ready=true;show(view)},e=>{clear();text(tr('Нет доступа к заданиям. Проверь, что UID этого Google-аккаунта добавлен в /members.'));text('UID: '+u.uid);text(tr('Ошибка: ')+e.message);btn(tr('Выйти'),()=>signOut(auth))})});
+onAuthStateChanged(auth,u=>{if(view===partsHold)view=home;document.getElementById('grid-pdf-report')?.remove();if(unsubscribe){unsubscribe();unsubscribe=null}if(memberUnsubscribe){memberUnsubscribe();memberUnsubscribe=null}members=[];memberListDenied=false;user=u;ready=false;if(!u){signedOut();return}clear();text(tr('Подключение к Firestore…'));memberUnsubscribe=onSnapshot(collection(db,'members'),snap=>{if(user?.uid!==u.uid)return;members=snap.docs.map(d=>({...d.data(),id:d.id}));memberListDenied=false;if(ready)show(view)},()=>{if(user?.uid!==u.uid)return;memberListDenied=true;getDocFromServer(doc(db,'members',u.uid)).then(d=>{if(user?.uid!==u.uid)return;if(d.exists())members=[{...d.data(),id:d.id}];if(ready)show(view)}).catch(()=>{if(ready&&user?.uid===u.uid)show(view)})});unsubscribe=onSnapshot(collection(db,'tasks'),snapshot=>{allJobs=snapshot.docs.map(d=>({id:d.id,...d.data()}));jobs=allJobs.filter(j=>!j.deleted).sort((a,b)=>(a.turbine||'').localeCompare(b.turbine||'')||(a.name||'').localeCompare(b.name||''));ready=true;show(view)},e=>{clear();text(tr('Нет доступа к заданиям. Проверь, что UID этого Google-аккаунта добавлен в /members.'));text('UID: '+u.uid);text(tr('Ошибка: ')+e.message);btn(tr('Выйти'),()=>signOut(auth))})});
 document.documentElement.lang=lang;signedOut();weather();setInterval(weather,600000);
 </script>
 
