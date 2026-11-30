@@ -110,6 +110,7 @@ function home(){
   text(t(10)+': '+jobs.filter(j=>j.done&&!j.nc).length+' / '+jobs.length);
   btn(t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
   btn(pdfWords[lang][0],()=>show(pdfMenu));
+  btn("👷 "+workerWords[lang][0],()=>show(()=>workerStats()));
   btn(t(4),()=>show(languages));
   btn("🎮 "+(gameWords[lang]||gameWords.ru)[0],()=>show(gridGames));
   if(importing){text(importProgress);}
@@ -121,6 +122,20 @@ function home(){
   btn(tr('♻ Корзина'),()=>show(cloudTrash));
   btn(tr('Выйти'),()=>signOut(auth));
   text('GRID TEAM · Firebase default · APK Cloud v1 · Android & iPhone');
+}
+
+const workerWords={ru:['РАБОТНИКИ','Все турбины','Выполнено','Без исполнителя','Нет выполненных заданий','Доля выполненных заданий по исполнителю','Всего заданий'],en:['WORKERS','All turbines','Completed','Unassigned','No completed tasks','Share of completed tasks by worker','Total tasks'],de:['MITARBEITER','Alle Turbinen','Erledigt','Ohne Mitarbeiter','Keine erledigten Aufgaben','Anteil erledigter Aufgaben je Mitarbeiter','Aufgaben insgesamt'],lv:['DARBINIEKI','Visas turbīnas','Pabeigts','Bez izpildītāja','Nav pabeigtu uzdevumu','Pabeigto uzdevumu daļa katram darbiniekam','Uzdevumu kopskaits']};
+function workerStats(selected=null){
+ clear();back();const w=workerWords[lang];text('👷 '+w[0]);
+ const select=document.createElement('select');select.style.cssText='width:100%;padding:12px;margin:8px 0;font-size:16px;border-radius:8px';
+ const turbines=[...new Set(jobs.map(j=>String(j.turbine||'')))].sort((a,b)=>a.localeCompare(b,lang,{numeric:true}));
+ [null,...turbines].forEach((n,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=n===null?w[1]:n;select.append(o)});select.value=String(Math.max(0,turbines.indexOf(selected)+1));screen.append(select);select.onchange=()=>show(()=>workerStats(Number(select.value)===0?null:turbines[Number(select.value)-1]));
+ const rows=jobs.filter(j=>selected===null||String(j.turbine||'')===selected),done=rows.filter(j=>j.done&&!j.nc),counts=new Map();
+ text(w[2]+': '+done.length+' / '+rows.length);text(w[5]);
+ for(const j of done){const k=String(j.worker||'').trim().toUpperCase();counts.set(k,(counts.get(k)||0)+1)}
+ if(!done.length){text(w[4]);return}
+ const colors=['#36c58b','#559bea','#e6b34c','#ad82e8','#e67e78'];
+ [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([name,count],i)=>{const pct=100*count/done.length;const label=text((name||w[3])+' — '+count+' / '+done.length+' · '+pct.toLocaleString(lang,{maximumFractionDigits:1})+'%');label.style.marginBottom='4px';const track=document.createElement('div');track.style.cssText='height:16px;background:#8194a344;border-radius:8px;overflow:hidden;margin-bottom:16px';const bar=document.createElement('div');bar.style.cssText='height:100%;border-radius:8px;background:'+colors[i%colors.length]+';width:'+pct+'%';track.append(bar);screen.append(track)});
 }
 
 const pdfWords={
