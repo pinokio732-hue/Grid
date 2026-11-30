@@ -54,6 +54,19 @@ background:#102536bb;
 }
 #weather{font-size:12px;text-align:right}
 p{text-align:center}
+
+#grid-pdf-report{position:fixed;inset:0;z-index:9999;overflow:auto;background:white;color:#182b39;padding:20px;font-family:Arial,sans-serif;overflow-wrap:anywhere}
+#grid-pdf-report h2{border-bottom:1px solid #9aaab5;padding-bottom:5px;margin-top:24px}
+#grid-pdf-report article{border-bottom:1px solid #ddd;padding:8px 0;break-inside:avoid}
+#grid-pdf-report h3{margin:4px 0} #grid-pdf-report p{text-align:left;white-space:pre-wrap}
+@media print{
+ @page{size:A4;margin:14mm}
+ body:has(#grid-pdf-report){background:white!important;color:black!important;padding:0;margin:0;min-height:0}
+ body:has(#grid-pdf-report)>:not(#grid-pdf-report){display:none!important}
+ #grid-pdf-report{position:static;overflow:visible;padding:0;color:black}
+ #grid-pdf-report .pdf-controls{display:none!important}
+ #grid-pdf-report h2{break-after:avoid}
+}
 </style>
 </head>
 <body>
@@ -94,6 +107,7 @@ function home(){
   btn(t(13),()=>show(search));btn(t(2),()=>show(()=>edit(null)));
   text(t(10)+': '+jobs.filter(j=>j.done&&!j.nc).length+' / '+jobs.length);
   btn(t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
+  btn(pdfWords[lang][0],()=>show(pdfMenu));
   btn(t(4),()=>show(languages));
   if(importing){text(importProgress);}
   else {
@@ -105,6 +119,46 @@ function home(){
   btn('Выйти',()=>signOut(auth));
   text('GRID TEAM · Firebase default · APK Cloud v1 · Android & iPhone');
 }
+
+const pdfWords={
+ru:['ЭКСПОРТ PDF','Все турбины','Отчёт по работам','Дата','Исполнитель','Статус','Выполнено','Открыто','Печать / сохранить PDF','Нет заданий','Фотографии с Android не включены','Всего','Закрыть отчёт'],
+en:['EXPORT PDF','All turbines','Work report','Date','Worker','Status','Completed','Open','Print / save PDF','No jobs','Android photos are not included','Total','Close report'],
+de:['PDF EXPORT','Alle Turbinen','Arbeitsbericht','Datum','Mitarbeiter','Status','Erledigt','Offen','Drucken / PDF speichern','Keine Arbeiten','Android-Fotos sind nicht enthalten','Gesamt','Bericht schließen'],
+lv:['PDF EKSPORTS','Visas turbīnas','Darbu pārskats','Datums','Darbinieks','Statuss','Pabeigts','Atvērts','Drukāt / saglabāt PDF','Nav darbu','Android foto nav iekļauti','Kopā','Aizvērt pārskatu']};
+function pdfMenu(){
+  clear();back();const w=pdfWords[lang];text(w[0]);
+  btn(w[1],()=>pdfReport(null));
+  [...new Set(jobs.map(j=>j.turbine))].forEach(n=>btn(n,()=>pdfReport(n)));
+}
+function pdfReport(n){
+  if(!user||!ready)return;
+  const w=pdfWords[lang], rows=jobs.filter(j=>n===null||j.turbine===n);
+  if(!rows.length){alert(w[9]);return;}
+  document.getElementById('grid-pdf-report')?.remove();
+  const report=document.createElement('section');report.id='grid-pdf-report';
+  const add=(parent,tag,value)=>{const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;};
+  const controls=document.createElement('div');controls.className='pdf-controls';report.append(controls);
+  const print=add(controls,'button',w[8]);print.onclick=()=>window.print();
+  const close=add(controls,'button',w[12]);close.onclick=()=>report.remove();
+  add(report,'h1','GRID · '+w[2]);add(report,'h2',n===null?w[1]:n);
+  add(report,'div',new Date().toLocaleString(lang));
+  add(report,'div',w[11]+': '+rows.length+' · '+w[6]+': '+rows.filter(j=>j.done&&!j.nc).length+' · NC: '+rows.filter(j=>j.nc).length);
+  add(report,'p',w[10]);
+  for(const turbine of [...new Set(rows.map(j=>j.turbine))]){
+    add(report,'h2',turbine||'—');
+    for(const j of rows.filter(j=>j.turbine===turbine)){
+      const item=document.createElement('article');report.append(item);
+      add(item,'h3',j.name||'—');
+      add(item,'div',w[5]+': '+(j.nc?'NC':j.done?w[6]:w[7]));
+      add(item,'div',w[3]+': '+(j.date||'—')+' · '+w[4]+': '+(j.worker||'—'));
+      if(j.completedAt)add(item,'div',w[6]+': '+j.completedAt);
+      if(j.description)add(item,'p',j.description);
+      if(j.nc)add(item,'p','NC: '+j.nc);
+    }
+  }
+  document.body.append(report);report.scrollTop=0;
+}
+
 function turbines(){clear();back();[...new Set(jobs.map(j=>j.turbine))].forEach(n=>{const a=jobs.filter(j=>j.turbine===n);btn(n+' ('+a.filter(j=>j.done&&!j.nc).length+'/'+a.length+')',()=>show(()=>list(n)))})}
 function list(n=null,nc=false,q=''){clear();back();jobs.forEach(j=>{if(n!==null&&j.turbine!==n)return;if(nc&&!j.nc)return;if(q&&!(j.turbine+' '+j.name+' '+(j.description||'')).toLowerCase().includes(q.toLowerCase()))return;btn((j.done?'✓ ':'○ ')+j.turbine+' — '+j.name+(j.nc?' · NC: '+j.nc:''),()=>show(()=>details(j.id)),j.nc?'nc':j.done?'done':'')});btn('+ '+t(2),()=>show(()=>edit(null,n||'')))}
 function edit(id,n=''){clear();back();const j=jobs.find(x=>x.id===id)||{};const a=field(t(7),j.turbine||n),b=field(t(8),j.name),c=field('Дата',j.date||new Date().toISOString().slice(0,10),'date'),d=document.createElement('textarea');d.placeholder=t(9);d.value=j.description||'';screen.append(d);const worker=field('Исполнитель (1–3 буквы)',j.worker||'');btn(t(6),async()=>{if(!a.value.trim()||!b.value.trim()){alert('Заполни турбину и название');return}if(worker.value.trim().length>3){alert('Исполнитель: максимум 3 буквы');return}const ref=id?doc(db,'tasks',id):doc(collection(db,'tasks'));const item={turbine:a.value.trim(),name:b.value.trim(),date:c.value,description:d.value,worker:worker.value.trim(),done:!!j.done,nc:j.nc||'',completedAt:j.completedAt||'',updatedAt:new Date().toISOString(),updatedBy:user.uid};try{await setDoc(ref,item,{merge:true});show(()=>list())}catch(e){fail(e)}})}
@@ -263,7 +317,7 @@ async function importLocal(){
 }
 function weather(){const w=document.getElementById('weather');if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(async p=>{try{const a=p.coords.latitude.toFixed(3),b=p.coords.longitude.toFixed(3);const url='https://api.open-meteo.com/v1/forecast?latitude='+a+'&longitude='+b+'&current=temperature_2m,wind_speed_10m,wind_gusts_10m&wind_speed_unit=ms';const r=await fetch(url);if(!r.ok)throw Error();const d=(await r.json()).current;w.innerText=d.temperature_2m+' °C\n'+d.wind_speed_10m+' / '+d.wind_gusts_10m+' m/s'}catch(e){w.innerText='-- °C\n-- m/s'}},()=>{w.innerText='GPS —'},{timeout:15000})}
 getRedirectResult(auth).catch(fail);
-onAuthStateChanged(auth,u=>{if(unsubscribe){unsubscribe();unsubscribe=null}user=u;ready=false;if(!u){signedOut();return}clear();text('Подключение к Firestore…');unsubscribe=onSnapshot(collection(db,'tasks'),snapshot=>{allJobs=snapshot.docs.map(d=>({id:d.id,...d.data()}));jobs=allJobs.filter(j=>!j.deleted).sort((a,b)=>(a.turbine||'').localeCompare(b.turbine||'')||(a.name||'').localeCompare(b.name||''));ready=true;show(view)},e=>{clear();text('Нет доступа к заданиям. Проверь, что UID этого Google-аккаунта добавлен в /members.');text('UID: '+u.uid);text('Ошибка: '+e.message);btn('Выйти',()=>signOut(auth))})});
+onAuthStateChanged(auth,u=>{document.getElementById('grid-pdf-report')?.remove();if(unsubscribe){unsubscribe();unsubscribe=null}user=u;ready=false;if(!u){signedOut();return}clear();text('Подключение к Firestore…');unsubscribe=onSnapshot(collection(db,'tasks'),snapshot=>{allJobs=snapshot.docs.map(d=>({id:d.id,...d.data()}));jobs=allJobs.filter(j=>!j.deleted).sort((a,b)=>(a.turbine||'').localeCompare(b.turbine||'')||(a.name||'').localeCompare(b.name||''));ready=true;show(view)},e=>{clear();text('Нет доступа к заданиям. Проверь, что UID этого Google-аккаунта добавлен в /members.');text('UID: '+u.uid);text('Ошибка: '+e.message);btn('Выйти',()=>signOut(auth))})});
 document.documentElement.lang=lang;signedOut();weather();setInterval(weather,600000);
 </script>
 
