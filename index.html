@@ -187,17 +187,17 @@ function pdfReport(n){
 const turbineDeleteWords={ru:['Удалить турбину','Переместить все работы турбины в корзину?','Список работ изменился. Обнови страницу и повтори.','Слишком много работ для одной операции.'],en:['Delete turbine','Move all turbine jobs to trash?','Jobs changed. Refresh and retry.','Too many jobs for one operation.'],de:['Turbine löschen','Alle Arbeiten der Turbine in den Papierkorb verschieben?','Aufgaben geändert. Aktualisieren und erneut versuchen.','Zu viele Aufgaben für einen Vorgang.'],lv:['Dzēst turbīnu','Pārvietot visus turbīnas darbus uz atkritni?','Darbi mainīti. Atsvaidzini un mēģini vēlreiz.','Pārāk daudz darbu vienai darbībai.']};
 const isGridAdmin=()=>!!user&&members.some(m=>m.id===user.uid&&m.role==='admin');
 let turbineDeleting=false;
-async function deleteFinishedTurbine(n){
+async function deleteTurbine(n){
  const w=turbineDeleteWords[lang]||turbineDeleteWords.en;
  if(!isGridAdmin()||turbineDeleting)return;
- const a=jobs.filter(j=>j.turbine===n);if(!a.length||a.some(j=>!j.done||j.nc))return;
+ const a=jobs.filter(j=>j.turbine===n);if(!a.length)return;
  if(a.length>500){alert(w[3]);return;}
  if(!confirm(n+' — '+a.length+'\n'+w[1]))return;
  const uid=user.uid; turbineDeleting=true;
  try{await runTransaction(db,async tx=>{
   const refs=a.map(j=>doc(db,'tasks',j.id));
   const snaps=await Promise.all(refs.map(r=>tx.get(r)));
-  if(!isGridAdmin()||user.uid!==uid||snaps.some(d=>!d.exists()||d.data().deleted||d.data().turbine!==n||!d.data().done||d.data().nc)||jobs.filter(j=>j.turbine===n).length!==a.length)throw new Error(w[2]);
+  if(!isGridAdmin()||user.uid!==uid||snaps.some(d=>!d.exists()||d.data().deleted||d.data().turbine!==n)||jobs.filter(j=>j.turbine===n).length!==a.length)throw new Error(w[2]);
   const now=new Date().toISOString();for(const r of refs)tx.update(r,{deleted:true,deletedAt:now,deletedBy:uid,updatedAt:now,updatedBy:uid});
  });}catch(e){fail(e)}finally{turbineDeleting=false;}
 }
@@ -219,7 +219,7 @@ function turbines(){
     const fill=document.createElement('div');fill.style.cssText='height:100%;border-radius:8px;width:'+percent+'%;background:'+(percent===100?'#22c55e':percent>=50?'#eab308':'#ef4444');track.append(fill);
     const caption=document.createElement('div');caption.style.cssText='font-size:13px;opacity:.85';caption.textContent=labels[0]+': '+done+' / '+a.length;
     b.append(head,track,caption);
-    if(percent===100&&isGridAdmin())btn("🗑 "+(turbineDeleteWords[lang]||turbineDeleteWords.en)[0],()=>deleteFinishedTurbine(n),"nc");
+    if(isGridAdmin())btn("🗑 "+(turbineDeleteWords[lang]||turbineDeleteWords.en)[0],()=>deleteTurbine(n),"nc");
   });
 }
 const pendingCompletion=new Set();
