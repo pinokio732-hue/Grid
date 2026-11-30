@@ -394,6 +394,22 @@ async function importLocal(){
 }
 function weather(){const w=document.getElementById('weather');if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(async p=>{try{const a=p.coords.latitude.toFixed(3),b=p.coords.longitude.toFixed(3);const url='https://api.open-meteo.com/v1/forecast?latitude='+a+'&longitude='+b+'&current=temperature_2m,wind_speed_10m,wind_gusts_10m&wind_speed_unit=ms';const r=await fetch(url);if(!r.ok)throw Error();const d=(await r.json()).current;w.innerText=d.temperature_2m+' °C\n'+d.wind_speed_10m+' / '+d.wind_gusts_10m+' m/s'}catch(e){w.innerText='-- °C\n-- m/s'}},()=>{w.innerText='GPS —'},{timeout:15000})}
 const gameWords={ru:['НЕТ РАБОТЫ','Очки','Рекорд','Уровень','Пауза','Продолжить','Новая игра','Игра окончена'],en:['NO WORK','Score','Best','Level','Pause','Resume','New game','Game over'],de:['KEINE ARBEIT','Punkte','Rekord','Level','Pause','Weiter','Neues Spiel','Spiel vorbei'],lv:['NAV DARBA','Punkti','Rekords','Līmenis','Pauze','Turpināt','Jauna spēle','Spēle beigusies']};
+
+const scoreGames=['tetris','flight','tower','racing'];
+function scoreBoard(parent,game){
+ const uid=user.uid, box=document.createElement('section'); parent.append(box);
+ box.style.cssText='padding:10px;margin:10px auto;max-width:440px;border:1px solid #789;border-radius:10px';
+ const heading=document.createElement('h3');heading.textContent='🏆 '+({ru:'Рекорды команды',en:'Team records',de:'Teamrekorde',lv:'Komandas rekordi'}[lang]);box.append(heading);
+ const rows=document.createElement('div');box.append(rows);let records={},error=false,loaded=false;
+ function render(){rows.replaceChildren();if(error||!loaded){rows.textContent=error?'Firebase: gameScores — '+({ru:'нет доступа',en:'access denied',de:'kein Zugriff',lv:'nav piekļuves'}[lang]):'…';return}const names=new Map(members.map(m=>[m.id,m.name||m.id]));if(!names.has(uid))names.set(uid,completionName());const list=[...names].map(([id,name])=>({id,name,score:records[id]?.[game]||0})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));list.forEach((r,i)=>{const line=document.createElement('div');line.style.cssText='display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #7895';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=(['🥇','🥈','🥉'][i]||`${i+1}.`)+' '+r.name;b.textContent=r.score;line.append(a,b);rows.append(line)})}
+ const stop=onSnapshot(collection(db,'gameScores'),snap=>{records=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));loaded=true;error=false;render()},()=>{error=true;render()});render();
+ const observer=new MutationObserver(()=>{if(!box.isConnected||user?.uid!==uid){stop();observer.disconnect()}});observer.observe(document.body,{childList:true,subtree:true});
+}
+function gameRecord(game,uid,score){
+ if(user?.uid!==uid||!Number.isSafeInteger(score)||score<=0)return;
+ const ref=doc(db,'gameScores',uid);runTransaction(db,async tx=>{const snap=await tx.get(ref);if(score>(snap.data()?.[game]||0))tx.set(ref,{[game]:score},{merge:true})}).catch(e=>console.warn('GRID score',e));
+}
+
 function gridTetris(){
  if(document.getElementById('grid-game'))return;
  const w=gameWords[lang]||gameWords.ru, panel=document.createElement('section');panel.id='grid-game';panel.style.cssText='position:fixed;inset:0;z-index:10000;background:#102536;color:white;overflow:auto;padding:12px;text-align:center;';document.body.append(panel);
@@ -402,43 +418,86 @@ function gridTetris(){
  const controls=document.createElement('div');controls.style.cssText='display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:440px;margin:auto';panel.append(controls);
  function button(label,fn,parent=panel){const b=document.createElement('button');b.textContent=label;b.style.cssText='padding:9px 3px;margin:3px 0;touch-action:manipulation';b.onclick=fn;parent.append(b);return b}
  const shapes=[[[1,1,1,1]],[[2,2],[2,2]],[[0,3,0],[3,3,3]],[[0,4,4],[4,4,0]],[[5,5,0],[0,5,5]],[[6,0,0],[6,6,6]],[[0,0,7],[7,7,7]]],colors=['#091923','#35d8ed','#f5d447','#a66cff','#58d879','#f05b65','#568bff','#ff9e43'];
- let board,p,x,y,score,lines,paused,over,last,bag=[],best=0;try{best=Number(localStorage.getItem('gridTetrisBest')||0)||0}catch(e){};
+ const scoreUid=user.uid;
+ let board,p,x,y,score,lines,paused,over,last,bag=[],best=0;try{best=Number(localStorage.getItem('gridTetrisBest:'+scoreUid)||0)||0}catch(e){};
  function spawn(){if(!bag.length){bag=[0,1,2,3,4,5,6];for(let i=6;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}p=shapes[bag.pop()].map(r=>r.slice());x=Math.floor((10-p[0].length)/2);y=0;if(hit(p,x,y))over=true}
  function hit(m,a,b){return m.some((r,i)=>r.some((v,j)=>v&&(a+j<0||a+j>=10||b+i>=20||(b+i>=0&&board[b+i][a+j]))))}
  function draw(){ctx.fillStyle=colors[0];ctx.fillRect(0,0,240,480);function cell(v,a,b){if(!v)return;ctx.fillStyle=colors[v];ctx.fillRect(a*24+1,b*24+1,22,22)}board.forEach((r,i)=>r.forEach((v,j)=>cell(v,j,i)));if(!over)p.forEach((r,i)=>r.forEach((v,j)=>cell(v,x+j,y+i)));stats.textContent=`${w[1]}: ${score} · ${w[2]}: ${best} · ${w[3]}: ${1+Math.floor(lines/10)}`;status.textContent=over?w[7]:paused?w[4]:'';pauseButton.textContent=paused?w[5]:w[4]}
- function lock(){p.forEach((r,i)=>r.forEach((v,j)=>{if(v)board[y+i][x+j]=v}));let n=0;board=board.filter(r=>{if(r.every(Boolean)){n++;return false}return true});while(board.length<20)board.unshift(Array(10).fill(0));score+=[0,100,300,500,800][n]*(1+Math.floor(lines/10));lines+=n;if(score>best){best=score;try{localStorage.setItem('gridTetrisBest',String(best))}catch(e){}}spawn()}
+ function lock(){p.forEach((r,i)=>r.forEach((v,j)=>{if(v)board[y+i][x+j]=v}));let n=0;board=board.filter(r=>{if(r.every(Boolean)){n++;return false}return true});while(board.length<20)board.unshift(Array(10).fill(0));score+=[0,100,300,500,800][n]*(1+Math.floor(lines/10));lines+=n;if(score>best){best=score;gameRecord('tetris',scoreUid,score);try{localStorage.setItem('gridTetrisBest:'+scoreUid,String(best))}catch(e){}}spawn()}
  function move(dx){if(!paused&&!over&&!hit(p,x+dx,y))x+=dx;draw()}
  function down(){if(paused||over)return;if(!hit(p,x,y+1))y++;else lock();draw()}
  function rotate(){if(paused||over)return;const m=p[0].map((_,i)=>p.map(r=>r[i]).reverse());for(const k of [0,-1,1,-2,2])if(!hit(m,x+k,y)){p=m;x+=k;break}draw()}
  function drop(){if(paused||over)return;while(!hit(p,x,y+1))y++;lock();draw()}
  function reset(){board=Array.from({length:20},()=>Array(10).fill(0));score=lines=0;paused=over=false;bag=[];last=performance.now();spawn();draw()}
  button('←',()=>move(-1),controls);button('↻',rotate,controls);button('→',()=>move(1),controls);button('↓',down,controls);button('⇊',drop,controls);
- const pauseButton=button(w[4],()=>{if(!over){paused=!paused;last=performance.now();draw()}});button(w[6],reset);button('← '+t(5),close);
+ const pauseButton=button(w[4],()=>{if(!over){paused=!paused;last=performance.now();draw()}});button(w[6],reset);button('← '+t(5),close);scoreBoard(panel,'tetris');if(best>0)gameRecord('tetris',scoreUid,best);
  function key(e){const f={ArrowLeft:()=>move(-1),ArrowRight:()=>move(1),ArrowUp:rotate,ArrowDown:down,' ':drop}[e.key];if(f){e.preventDefault();f()}else if(e.key==='Escape')close()}
  function close(){clearInterval(timer);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);panel.remove()}
  function hide(){if(document.hidden&&!over){paused=true;draw()}}
- document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();const timer=setInterval(()=>{if(!panel.isConnected||!user||!ready){close();return}if(!paused&&!over&&performance.now()-last>=Math.max(100,750-Math.floor(lines/10)*65)){last=performance.now();down()}},50);
+ document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();const timer=setInterval(()=>{if(!panel.isConnected||user?.uid!==scoreUid||!ready){close();return}if(!paused&&!over&&performance.now()-last>=Math.max(100,750-Math.floor(lines/10)*65)){last=performance.now();down()}},50);
 }
 
 const flightWords={ru:['ЛЕТАЮЩИЙ ТЕХНИК','Нажми для взлёта','Касайся экрана, избегай лопастей'],en:['FLYING TECHNICIAN','Tap to fly','Tap the screen and avoid the blades'],de:['FLIEGENDER TECHNIKER','Tippen zum Abheben','Tippe auf den Bildschirm und meide die Rotorblätter'],lv:['LIDOJOŠAIS TEHNIĶIS','Pieskaries, lai paceltos','Pieskaries ekrānam un izvairies no lāpstiņām']};
-function gridGames(){clear();back();text('🎮 '+gameWords[lang][0]);btn('🧱 TETRIS',gridTetris);btn('🚁 '+flightWords[lang][0],gridFlight)}
+function gridGames(){clear();back();text('🎮 '+gameWords[lang][0]);btn('🧱 TETRIS',gridTetris);btn('🚁 '+flightWords[lang][0],gridFlight);btn('🏗️ TOWER BUILDER',gridTower);btn('🏎️ GRID RACING',gridRacing)}
 function gridFlight(){
  if(document.getElementById('grid-game'))return;
  const w=gameWords[lang],f=flightWords[lang],panel=document.createElement('section');panel.id='grid-game';panel.style.cssText='position:fixed;inset:0;z-index:10000;background:#102536;color:white;overflow:auto;padding:12px;text-align:center';document.body.append(panel);
  function el(tag,s){const e=document.createElement(tag);e.textContent=s;panel.append(e);return e}function button(s,fn){const b=el('button',s);b.onclick=fn;return b}
  el('h2',f[0]);const stats=el('p',''),canvas=el('canvas','');canvas.width=360;canvas.height=440;canvas.style.cssText='display:block;margin:auto;width:min(92vw,360px,calc((100dvh - 260px)*.818));height:auto;touch-action:none;border-radius:12px';const c=canvas.getContext('2d');const status=el('p',f[2]);
- let y,v,score,best=0,obstacles,started,over,paused,last,raf;try{best=Number(localStorage.getItem('gridFlightBest'))||0}catch(e){}
- const pause=button(w[4],()=>{if(started&&!over){paused=!paused;last=0;draw()}});button(w[6],reset);button('← '+t(5),close);
+ const scoreUid=user.uid;
+ let y,v,score,best=0,obstacles,started,over,paused,last,raf;try{best=Number(localStorage.getItem('gridFlightBest:'+scoreUid))||0}catch(e){}
+ const pause=button(w[4],()=>{if(started&&!over){paused=!paused;last=0;draw()}});button(w[6],reset);button('← '+t(5),close);scoreBoard(panel,'flight');if(best>0)gameRecord('flight',scoreUid,best);
  function obstacle(x){return {x,gap:115+Math.random()*180,passed:false,angle:Math.random()*6.28}}
  function reset(){y=220;v=0;score=0;obstacles=[obstacle(410),obstacle(650)];started=over=paused=false;last=0;draw()}
  function flap(){if(over||paused)return;started=true;v=-245;draw()}
  function rotor(x,h,a){c.strokeStyle='#e9f2f6';c.lineWidth=7;c.beginPath();c.moveTo(x,440);c.lineTo(x,h);c.stroke();c.lineWidth=5;for(let i=0;i<3;i++){let b=a+i*2*Math.PI/3;c.beginPath();c.moveTo(x,h);c.lineTo(x+Math.cos(b)*43,h+Math.sin(b)*43);c.stroke()}c.fillStyle='#526e80';c.beginPath();c.arc(x,h,7,0,7);c.fill()}
  function draw(){let g=c.createLinearGradient(0,0,0,440);g.addColorStop(0,'#407ca6');g.addColorStop(1,'#c7e4ed');c.fillStyle=g;c.fillRect(0,0,360,440);c.fillStyle='#739b73';c.fillRect(0,426,360,14);for(const o of obstacles){rotor(o.x,o.gap+100,o.angle);c.save();c.translate(0,o.gap-100);c.scale(1,-1);c.translate(0,-(o.gap-100));rotor(o.x,o.gap-100,-o.angle);c.restore()}c.font='30px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('🚁',76,y);stats.textContent=w[1]+': '+score+' · '+w[2]+': '+best;status.textContent=over?w[7]:paused?w[4]:!started?f[1]:f[2];pause.textContent=paused?w[5]:w[4]}
- function tick(now){if(!panel.isConnected||!user||!ready){close();return}let dt=last?Math.min(.035,(now-last)/1000):0;last=now;if(started&&!over&&!paused){v+=650*dt;y+=v*dt;for(const o of obstacles){o.x-=(105+Math.min(score*4,100))*dt;o.angle+=dt*2;if(Math.abs(o.x-76)<55&&(y<o.gap-45||y>o.gap+45))over=true;if(!o.passed&&o.x<20&&!over){o.passed=true;score++;if(score>best){best=score;try{localStorage.setItem('gridFlightBest',String(best))}catch(e){}}}}if(y<15||y>411)over=true;if(obstacles[0].x< -65){obstacles.shift();obstacles.push(obstacle(obstacles.at(-1).x+240))}draw()}raf=requestAnimationFrame(tick)}
+ function tick(now){if(!panel.isConnected||user?.uid!==scoreUid||!ready){close();return}let dt=last?Math.min(.035,(now-last)/1000):0;last=now;if(started&&!over&&!paused){v+=650*dt;y+=v*dt;for(const o of obstacles){o.x-=(105+Math.min(score*4,100))*dt;o.angle+=dt*2;if(Math.abs(o.x-76)<55&&(y<o.gap-45||y>o.gap+45))over=true;if(!o.passed&&o.x<20&&!over){o.passed=true;score++;if(score>best){best=score;gameRecord('flight',scoreUid,score);try{localStorage.setItem('gridFlightBest:'+scoreUid,String(best))}catch(e){}}}}if(y<15||y>411)over=true;if(obstacles[0].x< -65){obstacles.shift();obstacles.push(obstacle(obstacles.at(-1).x+240))}draw()}raf=requestAnimationFrame(tick)}
  function key(e){if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(!e.repeat)flap()}else if(e.key==='Escape')close()}
  function hide(){if(document.hidden&&started&&!over){paused=true;draw()}}
  function close(){cancelAnimationFrame(raf);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);panel.remove()}
  canvas.addEventListener('pointerdown',e=>{e.preventDefault();flap()});document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();raf=requestAnimationFrame(tick);
+}
+
+const towerWords={ru:['СТРОИТЕЛЬ БАШНИ','Нажми, чтобы опустить секцию','Точно!'],en:['TOWER BUILDER','Tap to drop the section','Perfect!'],de:['TURMBAUER','Tippen, um das Segment abzusetzen','Perfekt!'],lv:['TORŅA BŪVĒTĀJS','Pieskaries, lai nolaistu sekciju','Precīzi!']};
+function gridTower(){
+ if(document.getElementById('grid-game'))return;
+ const w=gameWords[lang]||gameWords.ru,f=towerWords[lang]||towerWords.en,panel=document.createElement('section');panel.id='grid-game';panel.style.cssText='position:fixed;inset:0;z-index:10000;background:#102536;color:white;overflow:auto;padding:12px;text-align:center';document.body.append(panel);
+ function el(tag,s){const e=document.createElement(tag);e.textContent=s;panel.append(e);return e}function button(s,fn){const b=el('button',s);b.onclick=fn;return b}
+ el('h2','🏗️ '+f[0]);const stats=el('p',''),canvas=el('canvas','');canvas.width=360;canvas.height=440;canvas.style.cssText='display:block;margin:auto;width:min(92vw,360px,calc((100dvh - 260px)*.818));height:auto;touch-action:none;border-radius:12px';const c=canvas.getContext('2d'),status=el('p','');
+ const scoreUid=user.uid;
+ let stack,x,dir,score,best=0,paused,over,last,raf,fall,perfect;try{best=Number(localStorage.getItem('gridTowerBest:'+scoreUid))||0}catch(e){}
+ const pause=button(w[4],()=>{if(!over){paused=!paused;last=0;draw()}});button(w[6],reset);button('← '+t(5),close);scoreBoard(panel,'tower');if(best>0)gameRecord('tower',scoreUid,best);
+ function reset(){stack=[{x:100,width:160}];x=0;dir=1;score=0;paused=over=false;last=0;fall=null;perfect=false;draw()}
+ function section(a,y,width){const g=c.createLinearGradient(a,0,a+width,0);g.addColorStop(0,'#8299a8');g.addColorStop(.45,'#f3f6f7');g.addColorStop(1,'#a0b2bd');c.fillStyle=g;c.fillRect(a,y,width,25);c.strokeStyle='#526b79';c.strokeRect(a+.5,y+.5,width-1,24);c.fillStyle='#637b89';c.fillRect(a,y+22,width,3)}
+ function topY(){return 390-Math.min(stack.length-1,9)*25}
+ function draw(){const g=c.createLinearGradient(0,0,0,440);g.addColorStop(0,'#397ba8');g.addColorStop(1,'#d7e8ef');c.fillStyle=g;c.fillRect(0,0,360,440);c.fillStyle='#738f70';c.fillRect(0,415,360,25);c.fillStyle='#e5b448';c.fillRect(8,20,344,9);c.fillRect(8,20,9,395);c.strokeStyle='#8c6b28';c.lineWidth=2;for(let i=35;i<400;i+=22){c.beginPath();c.moveTo(8,i);c.lineTo(17,i+20);c.stroke()}const base=topY();for(let i=Math.max(0,stack.length-16);i<stack.length;i++){const b=stack[i];section(b.x,base+(stack.length-1-i)*25,b.width)}if(!over){const width=stack.at(-1).width,y=fall?fall.y:base-85;c.strokeStyle='#374955';c.beginPath();c.moveTo(x+width/2,29);c.lineTo(x+width/2,y);c.stroke();section(x,y,width)}stats.textContent=w[1]+': '+score+' · '+w[2]+': '+best+' · '+w[3]+': '+(1+Math.floor(score/5));status.textContent=over?w[7]:paused?w[4]:perfect?f[2]:f[1];pause.textContent=paused?w[5]:w[4]}
+ function drop(){if(paused||over||fall)return;fall={y:topY()-85};perfect=false;draw()}
+ function land(){const b=stack.at(-1);let left=Math.max(x,b.x),right=Math.min(x+b.width,b.x+b.width);fall=null;if(right-left<2){over=true;return}perfect=Math.abs(x-b.x)<=4;if(perfect){left=b.x;right=b.x+b.width}stack.push({x:left,width:right-left});score++;if(score>best){best=score;gameRecord('tower',scoreUid,score);try{localStorage.setItem('gridTowerBest:'+scoreUid,String(best))}catch(e){}}x=dir>0?0:360-(right-left)}
+ function tick(now){if(!panel.isConnected||user?.uid!==scoreUid||!ready){close();return}const dt=last?Math.min(.04,(now-last)/1000):0;last=now;if(!paused&&!over){if(fall){fall.y+=380*dt;if(fall.y>=topY()-25)land()}else{const limit=360-stack.at(-1).width;x+=dir*Math.min(360,110+score*9)*dt;if(x>=limit){x=limit;dir=-1}else if(x<=0){x=0;dir=1}}draw()}raf=requestAnimationFrame(tick)}
+ function key(e){if(e.code==='Space'||e.code==='ArrowDown'){e.preventDefault();if(!e.repeat)drop()}else if(e.key==='Escape')close()}
+ function hide(){if(document.hidden&&!over){paused=true;draw()}}
+ function close(){cancelAnimationFrame(raf);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);panel.remove()}
+ canvas.addEventListener('pointerdown',e=>{e.preventDefault();drop()});document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();raf=requestAnimationFrame(tick);
+}
+
+function gridRacing(){
+ if(document.getElementById('grid-game'))return;
+ const w=gameWords[lang]||gameWords.ru,p=document.createElement('section');p.id='grid-game';p.style.cssText='position:fixed;inset:0;z-index:10000;background:#102536;color:white;overflow:auto;padding:12px;text-align:center';document.body.append(p);
+ function el(tag,label){const e=document.createElement(tag);e.textContent=label;p.append(e);return e}function button(label,fn){const b=el('button',label);b.onclick=fn;return b}
+ el('h2','🏎️ GRID RACING');const stats=el('p',''),cv=el('canvas','');cv.width=300;cv.height=420;cv.style.cssText='display:block;margin:auto;width:min(90vw,300px,calc((100dvh - 260px)*.714));height:auto;touch-action:none;border-radius:10px';const c=cv.getContext('2d'),status=el('p','');
+ const scoreUid=user.uid;
+ let lane,traffic,score,best=0,over,paused,last,raf,spawn,offset;try{best=Number(localStorage.getItem('gridRacingBest:'+scoreUid))||0}catch(e){}
+ const left=button('◀',()=>move(-1)),right=button('▶',()=>move(1));const pause=button(w[4],()=>{if(!over){paused=!paused;last=0;draw()}});button(w[6],reset);button('← '+t(5),close);scoreBoard(p,'racing');if(best>0)gameRecord('racing',scoreUid,best);
+ function reset(){lane=1;traffic=[];score=0;over=paused=false;last=0;spawn=.8;offset=0;draw()}
+ function move(d){if(!over&&!paused){lane=Math.max(0,Math.min(2,lane+d));draw()}}
+ function car(l,y,color){const x=50+l*100;c.fillStyle='#111';for(const dx of [-23,17])for(const dy of [5,38])c.fillRect(x+dx,y+dy,6,14);c.fillStyle=color;c.fillRect(x-19,y,38,58);c.fillStyle='#b8d9ed';c.fillRect(x-14,y+10,28,12);c.fillStyle='#263746';c.fillRect(x-14,y+36,28,9);c.fillStyle='#fff4ae';c.fillRect(x-15,y+2,7,4);c.fillRect(x+8,y+2,7,4)}
+ function draw(){c.fillStyle='#343b43';c.fillRect(0,0,300,420);c.fillStyle='#f1c84d';c.fillRect(2,0,4,420);c.fillRect(294,0,4,420);c.fillStyle='#eee';for(const x of [100,200])for(let y=-50+offset;y<420;y+=50)c.fillRect(x-2,y,4,25);for(const a of traffic)car(a.l,a.y,a.color);car(lane,342,'#38d5ee');stats.textContent=w[1]+': '+score+' · '+w[2]+': '+best;status.textContent=over?w[7]:paused?w[4]:'◀  ▶';pause.textContent=paused?w[5]:w[4]}
+ function tick(now){if(!p.isConnected||user?.uid!==scoreUid||!ready){close();return}const dt=last?Math.min(.04,(now-last)/1000):0;last=now;if(!paused&&!over){const speed=Math.min(440,145+score*7);offset=(offset+speed*dt)%50;spawn-=dt;if(spawn<=0){traffic.push({l:Math.floor(Math.random()*3),y:-60,color:['#ed5353','#f4bd45','#a88df5'][Math.floor(Math.random()*3)]});spawn=Math.max(.65,1.3-score*.018)}for(const a of traffic){a.y+=speed*dt;if(a.l===lane&&a.y+58>342&&a.y<400)over=true}if(!over){traffic=traffic.filter(a=>{if(a.y>420){score++;return false}return true});if(score>best){best=score;gameRecord('racing',scoreUid,score);try{localStorage.setItem('gridRacingBest:'+scoreUid,String(best))}catch(e){}}}draw()}raf=requestAnimationFrame(tick)}
+ function key(e){if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}else if(e.key==='Escape')close()}
+ function hide(){if(document.hidden&&!over){paused=true;draw()}}
+ function close(){cancelAnimationFrame(raf);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);p.remove()}
+ cv.addEventListener('pointerdown',e=>{e.preventDefault();const r=cv.getBoundingClientRect();move(e.clientX-r.left<r.width/2?-1:1)});document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();raf=requestAnimationFrame(tick);
 }
 
 getRedirectResult(auth).catch(fail);
