@@ -111,6 +111,7 @@ function home(){
   btn(t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
   btn(pdfWords[lang][0],()=>show(pdfMenu));
   btn(t(4),()=>show(languages));
+  btn("🎮 "+(gameWords[lang]||gameWords.ru)[0],gridTetris);
   if(importing){text(importProgress);}
   else {
     btn(tr('📥 Импорт JSON с Android (GRID)'),importJson);
@@ -318,6 +319,33 @@ async function importLocal(){
   await importJobsFromArray(old,tr('Задания этого браузера'));
 }
 function weather(){const w=document.getElementById('weather');if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(async p=>{try{const a=p.coords.latitude.toFixed(3),b=p.coords.longitude.toFixed(3);const url='https://api.open-meteo.com/v1/forecast?latitude='+a+'&longitude='+b+'&current=temperature_2m,wind_speed_10m,wind_gusts_10m&wind_speed_unit=ms';const r=await fetch(url);if(!r.ok)throw Error();const d=(await r.json()).current;w.innerText=d.temperature_2m+' °C\n'+d.wind_speed_10m+' / '+d.wind_gusts_10m+' m/s'}catch(e){w.innerText='-- °C\n-- m/s'}},()=>{w.innerText='GPS —'},{timeout:15000})}
+const gameWords={ru:['НЕТ РАБОТЫ','Очки','Рекорд','Уровень','Пауза','Продолжить','Новая игра','Игра окончена'],en:['NO WORK','Score','Best','Level','Pause','Resume','New game','Game over'],de:['KEINE ARBEIT','Punkte','Rekord','Level','Pause','Weiter','Neues Spiel','Spiel vorbei'],lv:['NAV DARBA','Punkti','Rekords','Līmenis','Pauze','Turpināt','Jauna spēle','Spēle beigusies']};
+function gridTetris(){
+ if(document.getElementById('grid-game'))return;
+ const w=gameWords[lang]||gameWords.ru, panel=document.createElement('section');panel.id='grid-game';panel.style.cssText='position:fixed;inset:0;z-index:10000;background:#102536;color:white;overflow:auto;padding:12px;text-align:center;';document.body.append(panel);
+ panel.innerHTML='<h2 style="margin:4px">GRID · TETRIS</h2><p id="game-stats" style="margin:6px"></p><canvas width="240" height="480" style="display:block;margin:auto;width:min(64vw,240px,calc((100dvh - 230px)/2));height:auto;background:#091923;border:1px solid #789"></canvas><p id="game-status" style="margin:4px;min-height:20px"></p>';
+ const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d'),stats=panel.querySelector('#game-stats'),status=panel.querySelector('#game-status');
+ const controls=document.createElement('div');controls.style.cssText='display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:440px;margin:auto';panel.append(controls);
+ function button(label,fn,parent=panel){const b=document.createElement('button');b.textContent=label;b.style.cssText='padding:9px 3px;margin:3px 0;touch-action:manipulation';b.onclick=fn;parent.append(b);return b}
+ const shapes=[[[1,1,1,1]],[[2,2],[2,2]],[[0,3,0],[3,3,3]],[[0,4,4],[4,4,0]],[[5,5,0],[0,5,5]],[[6,0,0],[6,6,6]],[[0,0,7],[7,7,7]]],colors=['#091923','#35d8ed','#f5d447','#a66cff','#58d879','#f05b65','#568bff','#ff9e43'];
+ let board,p,x,y,score,lines,paused,over,last,bag=[],best=0;try{best=Number(localStorage.getItem('gridTetrisBest')||0)||0}catch(e){};
+ function spawn(){if(!bag.length){bag=[0,1,2,3,4,5,6];for(let i=6;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}}p=shapes[bag.pop()].map(r=>r.slice());x=Math.floor((10-p[0].length)/2);y=0;if(hit(p,x,y))over=true}
+ function hit(m,a,b){return m.some((r,i)=>r.some((v,j)=>v&&(a+j<0||a+j>=10||b+i>=20||(b+i>=0&&board[b+i][a+j]))))}
+ function draw(){ctx.fillStyle=colors[0];ctx.fillRect(0,0,240,480);function cell(v,a,b){if(!v)return;ctx.fillStyle=colors[v];ctx.fillRect(a*24+1,b*24+1,22,22)}board.forEach((r,i)=>r.forEach((v,j)=>cell(v,j,i)));if(!over)p.forEach((r,i)=>r.forEach((v,j)=>cell(v,x+j,y+i)));stats.textContent=`${w[1]}: ${score} · ${w[2]}: ${best} · ${w[3]}: ${1+Math.floor(lines/10)}`;status.textContent=over?w[7]:paused?w[4]:'';pauseButton.textContent=paused?w[5]:w[4]}
+ function lock(){p.forEach((r,i)=>r.forEach((v,j)=>{if(v)board[y+i][x+j]=v}));let n=0;board=board.filter(r=>{if(r.every(Boolean)){n++;return false}return true});while(board.length<20)board.unshift(Array(10).fill(0));score+=[0,100,300,500,800][n]*(1+Math.floor(lines/10));lines+=n;if(score>best){best=score;try{localStorage.setItem('gridTetrisBest',String(best))}catch(e){}}spawn()}
+ function move(dx){if(!paused&&!over&&!hit(p,x+dx,y))x+=dx;draw()}
+ function down(){if(paused||over)return;if(!hit(p,x,y+1))y++;else lock();draw()}
+ function rotate(){if(paused||over)return;const m=p[0].map((_,i)=>p.map(r=>r[i]).reverse());for(const k of [0,-1,1,-2,2])if(!hit(m,x+k,y)){p=m;x+=k;break}draw()}
+ function drop(){if(paused||over)return;while(!hit(p,x,y+1))y++;lock();draw()}
+ function reset(){board=Array.from({length:20},()=>Array(10).fill(0));score=lines=0;paused=over=false;bag=[];last=performance.now();spawn();draw()}
+ button('←',()=>move(-1),controls);button('↻',rotate,controls);button('→',()=>move(1),controls);button('↓',down,controls);button('⇊',drop,controls);
+ const pauseButton=button(w[4],()=>{if(!over){paused=!paused;last=performance.now();draw()}});button(w[6],reset);button('← '+t(5),close);
+ function key(e){const f={ArrowLeft:()=>move(-1),ArrowRight:()=>move(1),ArrowUp:rotate,ArrowDown:down,' ':drop}[e.key];if(f){e.preventDefault();f()}else if(e.key==='Escape')close()}
+ function close(){clearInterval(timer);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);panel.remove()}
+ function hide(){if(document.hidden&&!over){paused=true;draw()}}
+ document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();const timer=setInterval(()=>{if(!panel.isConnected||!user||!ready){close();return}if(!paused&&!over&&performance.now()-last>=Math.max(100,750-Math.floor(lines/10)*65)){last=performance.now();down()}},50);
+}
+
 getRedirectResult(auth).catch(fail);
 onAuthStateChanged(auth,u=>{document.getElementById('grid-pdf-report')?.remove();if(unsubscribe){unsubscribe();unsubscribe=null}user=u;ready=false;if(!u){signedOut();return}clear();text(tr('Подключение к Firestore…'));unsubscribe=onSnapshot(collection(db,'tasks'),snapshot=>{allJobs=snapshot.docs.map(d=>({id:d.id,...d.data()}));jobs=allJobs.filter(j=>!j.deleted).sort((a,b)=>(a.turbine||'').localeCompare(b.turbine||'')||(a.name||'').localeCompare(b.name||''));ready=true;show(view)},e=>{clear();text(tr('Нет доступа к заданиям. Проверь, что UID этого Google-аккаунта добавлен в /members.'));text('UID: '+u.uid);text(tr('Ошибка: ')+e.message);btn(tr('Выйти'),()=>signOut(auth))})});
 document.documentElement.lang=lang;signedOut();weather();setInterval(weather,600000);
