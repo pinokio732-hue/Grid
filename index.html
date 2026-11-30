@@ -111,7 +111,7 @@ function home(){
   btn(t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
   btn(pdfWords[lang][0],()=>show(pdfMenu));
   btn(t(4),()=>show(languages));
-  btn("🎮 "+(gameWords[lang]||gameWords.ru)[0],gridTetris);
+  btn("🎮 "+(gameWords[lang]||gameWords.ru)[0],()=>show(gridGames));
   if(importing){text(importProgress);}
   else {
     btn(tr('📥 Импорт JSON с Android (GRID)'),importJson);
@@ -344,6 +344,27 @@ function gridTetris(){
  function close(){clearInterval(timer);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);panel.remove()}
  function hide(){if(document.hidden&&!over){paused=true;draw()}}
  document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();const timer=setInterval(()=>{if(!panel.isConnected||!user||!ready){close();return}if(!paused&&!over&&performance.now()-last>=Math.max(100,750-Math.floor(lines/10)*65)){last=performance.now();down()}},50);
+}
+
+const flightWords={ru:['ЛЕТАЮЩИЙ ТЕХНИК','Нажми для взлёта','Касайся экрана, избегай лопастей'],en:['FLYING TECHNICIAN','Tap to fly','Tap the screen and avoid the blades'],de:['FLIEGENDER TECHNIKER','Tippen zum Abheben','Tippe auf den Bildschirm und meide die Rotorblätter'],lv:['LIDOJOŠAIS TEHNIĶIS','Pieskaries, lai paceltos','Pieskaries ekrānam un izvairies no lāpstiņām']};
+function gridGames(){clear();back();text('🎮 '+gameWords[lang][0]);btn('🧱 TETRIS',gridTetris);btn('🚁 '+flightWords[lang][0],gridFlight)}
+function gridFlight(){
+ if(document.getElementById('grid-game'))return;
+ const w=gameWords[lang],f=flightWords[lang],panel=document.createElement('section');panel.id='grid-game';panel.style.cssText='position:fixed;inset:0;z-index:10000;background:#102536;color:white;overflow:auto;padding:12px;text-align:center';document.body.append(panel);
+ function el(tag,s){const e=document.createElement(tag);e.textContent=s;panel.append(e);return e}function button(s,fn){const b=el('button',s);b.onclick=fn;return b}
+ el('h2',f[0]);const stats=el('p',''),canvas=el('canvas','');canvas.width=360;canvas.height=440;canvas.style.cssText='display:block;margin:auto;width:min(92vw,360px,calc((100dvh - 260px)*.818));height:auto;touch-action:none;border-radius:12px';const c=canvas.getContext('2d');const status=el('p',f[2]);
+ let y,v,score,best=0,obstacles,started,over,paused,last,raf;try{best=Number(localStorage.getItem('gridFlightBest'))||0}catch(e){}
+ const pause=button(w[4],()=>{if(started&&!over){paused=!paused;last=0;draw()}});button(w[6],reset);button('← '+t(5),close);
+ function obstacle(x){return {x,gap:115+Math.random()*180,passed:false,angle:Math.random()*6.28}}
+ function reset(){y=220;v=0;score=0;obstacles=[obstacle(410),obstacle(650)];started=over=paused=false;last=0;draw()}
+ function flap(){if(over||paused)return;started=true;v=-245;draw()}
+ function rotor(x,h,a){c.strokeStyle='#e9f2f6';c.lineWidth=7;c.beginPath();c.moveTo(x,440);c.lineTo(x,h);c.stroke();c.lineWidth=5;for(let i=0;i<3;i++){let b=a+i*2*Math.PI/3;c.beginPath();c.moveTo(x,h);c.lineTo(x+Math.cos(b)*43,h+Math.sin(b)*43);c.stroke()}c.fillStyle='#526e80';c.beginPath();c.arc(x,h,7,0,7);c.fill()}
+ function draw(){let g=c.createLinearGradient(0,0,0,440);g.addColorStop(0,'#407ca6');g.addColorStop(1,'#c7e4ed');c.fillStyle=g;c.fillRect(0,0,360,440);c.fillStyle='#739b73';c.fillRect(0,426,360,14);for(const o of obstacles){rotor(o.x,o.gap+100,o.angle);c.save();c.translate(0,o.gap-100);c.scale(1,-1);c.translate(0,-(o.gap-100));rotor(o.x,o.gap-100,-o.angle);c.restore()}c.font='30px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('🚁',76,y);stats.textContent=w[1]+': '+score+' · '+w[2]+': '+best;status.textContent=over?w[7]:paused?w[4]:!started?f[1]:f[2];pause.textContent=paused?w[5]:w[4]}
+ function tick(now){if(!panel.isConnected||!user||!ready){close();return}let dt=last?Math.min(.035,(now-last)/1000):0;last=now;if(started&&!over&&!paused){v+=650*dt;y+=v*dt;for(const o of obstacles){o.x-=(105+Math.min(score*4,100))*dt;o.angle+=dt*2;if(Math.abs(o.x-76)<55&&(y<o.gap-45||y>o.gap+45))over=true;if(!o.passed&&o.x<20&&!over){o.passed=true;score++;if(score>best){best=score;try{localStorage.setItem('gridFlightBest',String(best))}catch(e){}}}}if(y<15||y>411)over=true;if(obstacles[0].x< -65){obstacles.shift();obstacles.push(obstacle(obstacles.at(-1).x+240))}draw()}raf=requestAnimationFrame(tick)}
+ function key(e){if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(!e.repeat)flap()}else if(e.key==='Escape')close()}
+ function hide(){if(document.hidden&&started&&!over){paused=true;draw()}}
+ function close(){cancelAnimationFrame(raf);document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',hide);panel.remove()}
+ canvas.addEventListener('pointerdown',e=>{e.preventDefault();flap()});document.addEventListener('keydown',key);document.addEventListener('visibilitychange',hide);reset();raf=requestAnimationFrame(tick);
 }
 
 getRedirectResult(auth).catch(fail);
