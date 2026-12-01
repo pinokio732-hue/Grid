@@ -254,11 +254,21 @@ function turbines(){
   });
 }
 const pendingCompletion=new Set();
+const gridOpenGroups=new Set();
 function list(n=null,nc=false,q=''){
  const scroll=window.scrollY;clear();btn('← '+t(5),()=>show(n!==null?turbines:home));
  text(({ru:'Удерживай работу 0,7 сек. для выполнения или отмены',en:'Hold a job for 0.7 sec to complete or undo it',de:'Aufgabe 0,7 Sek. halten zum Erledigen oder Rückgängigmachen',lv:'Turi darbu 0,7 sek., lai atzīmētu vai atceltu izpildi'})[lang]);
- jobs.forEach(j=>{if(n!==null&&j.turbine!==n)return;if(nc&&!j.nc)return;if(q&&!(j.turbine+' '+j.name+' '+(j.description||'')).toLowerCase().includes(q.toLowerCase()))return;
- const b=btn((j.done?'✓ ':'○ ')+j.turbine+' — '+j.name+(j.nc?' · NC: '+j.nc:''),()=>show(()=>details(j.id,()=>list(n,nc,q))),j.nc?'nc':j.done?'done':'');
+ const other=({ru:'Другие работы',en:'Other jobs',de:'Andere Arbeiten',lv:'Citi darbi'})[lang];
+ const order=["Material Check", "Preperation of S3", "Preperation of S2", "Preperation of S1", "Nacelle preperations", "Powering PSP", "Tower Base", "ON S3 WHEN LIFTING", "ON S2 WHEN LIFTING", "ON S1 WHEN LIFTING", "ON TOP FLOOR WHEN LIFTING", "OTHER WORKS IN TOWER", "WHEN NACELLE AND GENO IS UP", "WHEN NABE IS UP", "WHEN BLADES ARE UP", "MV CABLE PULLING", "OTHER WORKS IN NABE", "OTHER WORKS IN NACELLE", "LOWERING CABLES", "LAST CHECKS"];
+ const groups=new Map();
+ for(const j of jobs){if(n!==null&&j.turbine!==n)continue;if(nc&&!j.nc)continue;if(q&&!(j.turbine+' '+j.name+' '+(j.description||'')).toLowerCase().includes(q.toLowerCase()))continue;
+ const name=String(j.name||''), split=name.indexOf(' — '), group=split<0?other:name.slice(0,split);if(!groups.has(group))groups.set(group,[]);groups.get(group).push(j);}
+ const rank=g=>g===other?9999:order.includes(g)?order.indexOf(g):999;
+ for(const [group,rows] of [...groups].sort((a,b)=>rank(a[0])-rank(b[0]))){
+ const key=JSON.stringify([n,nc,q,group]);const section=document.createElement('details');section.className='panel';section.open=gridOpenGroups.has(key);section.ontoggle=()=>{if(section.open)gridOpenGroups.add(key);else gridOpenGroups.delete(key)};
+ const done=rows.filter(j=>j.done&&!j.nc).length,pct=Math.floor(100*done/rows.length);const summary=document.createElement('summary');summary.style.cssText='cursor:pointer;font-weight:bold;padding:10px 0';summary.textContent=group+' ('+done+'/'+rows.length+') · '+pct+'%';section.append(summary);
+ const track=document.createElement('div');track.style.cssText='height:8px;border-radius:8px;background:#ffffff30;margin:6px 0 10px;overflow:hidden';const fill=document.createElement('div');fill.style.cssText='height:100%;background:#35bf82;width:'+pct+'%';track.append(fill);section.append(track);screen.append(section);
+ rows.forEach(j=>{const name=String(j.name||''),split=name.indexOf(' — ');const b=btn((j.done?'✓ ':'○ ')+(n===null?j.turbine+' — ':'')+(split<0?name:name.slice(split+3))+(j.nc?' · NC: '+j.nc:''),()=>show(()=>details(j.id,()=>list(n,nc,q))),j.nc?'nc':j.done?'done':'');section.append(b);
  b.style.touchAction='pan-y';b.style.userSelect='none';b.style.webkitTouchCallout='none';
  let timer=null,x=0,y=0,held=false;
  const cancel=()=>{clearTimeout(timer);timer=null};
@@ -267,7 +277,8 @@ function list(n=null,nc=false,q=''){
  for(const event of ['pointerup','pointercancel','pointerleave','lostpointercapture'])b.addEventListener(event,cancel);
  b.addEventListener('contextmenu',e=>e.preventDefault());
  b.addEventListener('click',e=>{if(held){e.preventDefault();e.stopImmediatePropagation();held=false}},true);
- });btn('+ '+t(2),()=>show(()=>edit(null,n||'')));window.scrollTo(0,scroll);
+ });}
+ btn('+ '+t(2),()=>show(()=>edit(null,n||'')));window.scrollTo(0,scroll);
 }
 function edit(id,n=''){clear();back();const j=jobs.find(x=>x.id===id)||{};const a=field(t(7),j.turbine||n),b=field(t(8),j.name),c=field(tr('Дата'),j.date||new Date().toISOString().slice(0,10),'date'),d=document.createElement('textarea');d.placeholder=t(9);d.value=j.description||'';screen.append(d);const worker=field(tr('Исполнитель (1–3 буквы)'),j.worker||'');btn(t(6),async()=>{if(!a.value.trim()||!b.value.trim()){alert(tr('Заполни турбину и название'));return}if(worker.value.trim().length>3){alert(tr('Исполнитель: максимум 3 буквы'));return}const ref=id?doc(db,'tasks',id):doc(collection(db,'tasks'));const item={turbine:a.value.trim(),name:b.value.trim(),date:c.value,description:d.value,worker:worker.value.trim(),done:!!j.done,nc:j.nc||'',completedAt:j.completedAt||'',updatedAt:new Date().toISOString(),updatedBy:user.uid};try{await setDoc(ref,item,{merge:true});show(()=>list())}catch(e){fail(e)}})}
 function details(id,returnTo=()=>list()){const j=jobs.find(x=>x.id===id);if(!j){show(returnTo);return}clear();btn('← '+t(5),()=>show(returnTo));text(j.turbine+' — '+j.name);text(j.description||'');text(tr('Дата: ')+(j.date||'')+' · '+(j.completedByName||j.worker||''));if(j.completedAt)text(tr('Выполнено: ')+new Date(j.completedAt).toLocaleString(lang));if(j.nc)text('NC: '+j.nc);btn((j.done?'✓ ':'')+t(10),async()=>{const done=!j.done;try{await updateDoc(doc(db,'tasks',id),{done,nc:done?'':j.nc||'',completedAt:done?new Date().toISOString():'',completedBy:done?user.uid:'',completedByName:done?completionName():'',updatedAt:new Date().toISOString(),updatedBy:user.uid})}catch(e){fail(e)}},'done');btn('NC',async()=>{const n=prompt('NC',j.nc||'');if(n===null)return;try{await updateDoc(doc(db,'tasks',id),{nc:n,done:n?false:!!j.done,completedAt:n?'':j.completedAt||'',completedBy:n?'':j.completedBy||'',completedByName:n?'':j.completedByName||'',updatedAt:new Date().toISOString(),updatedBy:user.uid})}catch(e){fail(e)}},'nc');btn(t(12),()=>show(()=>edit(id)));btn(tr('🗑 В корзину'),async()=>{
