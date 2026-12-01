@@ -74,9 +74,25 @@ p{text-align:center}
 .grid-menu-btn svg{width:26px;height:26px;flex:0 0 26px;fill:none;stroke:#65dcff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px #25bfff66)}
 .grid-menu-label{flex:1;min-width:0;overflow-wrap:anywhere}
 .grid-menu-btn.nc svg{stroke:#ffd0c7}
+
+body{isolation:isolate}
+#grid-live-bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+ .grid-menu-btn{position:relative;isolation:isolate;border:0;border-radius:0;background:transparent;min-height:60px;padding:13px 30px;clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,20px 100%,0 50%);}
+.grid-menu-btn::before,.grid-menu-btn::after{content:'';position:absolute;z-index:-1;pointer-events:none;clip-path:polygon(20px 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,20px 100%,0 50%)}
+.grid-menu-btn::before{inset:0;background:#65dcff}
+.grid-menu-btn::after{inset:1.5px 2px;background:linear-gradient(145deg,#21475de8,#102738d9)}
+.grid-menu-btn.nc{background:transparent}
+.grid-menu-btn.nc::before{background:#ff9386}
+.grid-menu-btn.nc::after{background:linear-gradient(145deg,#913b3bee,#522b36e8)}
+.grid-menu-btn:focus-visible::before{background:white}
+.grid-menu-btn:active::after{background:#24536a}
+.grid-menu-btn .grid-menu-label{text-align:center;padding-right:26px}
+#grid-live-toggle{font-size:12px;padding:8px;width:auto;min-width:44px;margin:8px 0;display:block;margin-left:auto}
+@media print{#grid-live-bg,#grid-live-toggle{display:none!important}}
 </style>
 </head>
 <body>
+<canvas id="grid-live-bg" aria-hidden="true"></canvas>
 
 <header>
 <h1><span class="rotor">✳</span>
@@ -87,6 +103,7 @@ GRID
 </div>
 </header>
 
+<button id="grid-live-toggle" type="button" aria-pressed="true">◈</button>
 <main id="screen"></main>
 
 <script type="module">
@@ -536,5 +553,21 @@ onAuthStateChanged(auth,u=>{document.getElementById('grid-pdf-report')?.remove()
 document.documentElement.lang=lang;signedOut();weather();setInterval(weather,600000);
 </script>
 
+<script>
+(()=>{
+const c=document.getElementById('grid-live-bg'),ctx=c.getContext('2d'),toggle=document.getElementById('grid-live-toggle');
+if(!ctx){toggle.hidden=true;return;}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');let active=!reduced.matches,frame=0,last=0,phase=0,w=0,h=0;
+try{const saved=localStorage.getItem('gridLiveBackground');if(saved!==null)active=saved==='on'&&!reduced.matches;}catch(e){}
+function label(){const lang=localStorage.getItem('gridLang')||'ru';const words={ru:['Анимация: вкл.','Анимация: выкл.'],en:['Animation: on','Animation: off'],de:['Animation: an','Animation: aus'],lv:['Animācija: ieslēgta','Animācija: izslēgta']};toggle.textContent='◈ '+(words[lang]||words.ru)[active?0:1];toggle.setAttribute('aria-pressed',String(active));}
+function resize(){w=c.clientWidth;h=c.clientHeight;const d=Math.min(devicePixelRatio||1,1.5);c.width=Math.round(w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);draw();}
+function draw(){ctx.clearRect(0,0,w,h);ctx.fillStyle='#041321';ctx.fillRect(0,0,w,h);const r=29,dy=Math.sqrt(3)*r;
+for(let i=-1;i<w/(r*1.5)+2;i++)for(let j=-1;j<h/dy+2;j++){const x=i*r*1.5,y=j*dy+(i%2)*dy/2;const wave=Math.pow((1+Math.sin(x*.022+y*.014-phase))/2,7),pulse=Math.pow((1+Math.sin(x*.04-y*.021+phase))/2,12);const hue=pulse>.65?((i+j)%3===0?275:30):190+35*wave;const glow=(.2+.8*Math.max(wave,pulse))*.58;ctx.beginPath();for(let k=0;k<6;k++){const a=k*Math.PI/3,xx=x+r*Math.cos(a),yy=y+r*Math.sin(a);k?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);}ctx.closePath();ctx.fillStyle=`hsl(${hue},75%,${5+glow*9}%)`;ctx.fill();ctx.strokeStyle=`hsla(${hue},100%,60%,${.15+glow*.8})`;ctx.lineWidth=1.2;ctx.stroke();}}
+function tick(now){frame=0;if(!active||document.hidden)return;if(!last||now-last>=66){phase=(phase+(last?Math.min(now-last,150):0)*2*Math.PI/21000)%(2*Math.PI);last=now;draw();}frame=requestAnimationFrame(tick);}
+function sync(){if(frame)cancelAnimationFrame(frame);frame=0;last=0;label();if(active&&!document.hidden)frame=requestAnimationFrame(tick);else draw();}
+toggle.onclick=()=>{active=!active;try{localStorage.setItem('gridLiveBackground',active?'on':'off');}catch(e){}sync();};
+window.addEventListener('resize',resize);document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',e=>{if(e.matches){active=false;sync();}});new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});resize();sync();
+})();
+</script>
 </body>
 </html>
