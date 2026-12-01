@@ -70,6 +70,10 @@ p{text-align:center}
  #grid-pdf-report .pdf-controls{display:none!important}
  #grid-pdf-report h2{break-after:avoid}
 }
+.grid-menu-btn{display:flex;align-items:center;gap:14px;text-align:left;min-height:56px;padding:12px 16px}
+.grid-menu-btn svg{width:26px;height:26px;flex:0 0 26px;fill:none;stroke:#65dcff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px #25bfff66)}
+.grid-menu-label{flex:1;min-width:0;overflow-wrap:anywhere}
+.grid-menu-btn.nc svg{stroke:#ffd0c7}
 </style>
 </head>
 <body>
@@ -109,26 +113,33 @@ function show(fn){view=fn;fn()}
 function fail(e){console.error(e);alert('Firebase: '+(e.code||e.message||e))}
 async function login(){try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code))try{await signInWithRedirect(auth,new GoogleAuthProvider())}catch(err){fail(err)}else if(e.code!=='auth/popup-closed-by-user')fail(e)}}
 function signedOut(){clear();text('GRID TEAM');text(tr('Войдите через Google. Доступ к заданиям разрешён только участникам, добавленным администратором в Firestore /members.'));btn(tr('Войти через Google'),login);text(tr('Ваши старые задания на этом устройстве пока не удалены.'))}
+const menuIcons={"turbine": "<circle cx=\"12\" cy=\"9\" r=\"1.5\"/><path d=\"M12 7.5 10 2l2 0 1.5 5.5M13.5 9.5l6 2-1 2-5.5-3M11 10l-5 5-1.5-2 6-4M12 11v10M8 22h8\"/>", "jobs": "<rect x=\"5\" y=\"4\" width=\"14\" height=\"18\" rx=\"2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"4\" rx=\"1\"/><path d=\"M9 11h6M9 15h6M9 19h4\"/>", "search": "<circle cx=\"10\" cy=\"10\" r=\"6\"/><path d=\"m15 15 6 6\"/>", "add": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><path d=\"M12 7v10M7 12h10\"/>", "nc": "<path d=\"M12 3 2 21h20L12 3zM12 9v5M12 17v.5\"/>", "pdf": "<path d=\"M6 2h8l5 5v15H6zM14 2v6h5M9 12h7M9 16h7\"/>", "workers": "<circle cx=\"9\" cy=\"7\" r=\"3\"/><path d=\"M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 4 5v2\"/>", "chat": "<path d=\"M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0zM7 9h9M7 13h6\"/>", "language": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><ellipse cx=\"12\" cy=\"12\" rx=\"4\" ry=\"9\"/><path d=\"M3 12h18\"/>", "games": "<path d=\"M7 7h10c3 0 5 7 5 10s-3 3-5 0l-2-2H9l-2 2c-2 3-5 3-5 0S4 7 7 7zM7 10v5M4.5 12.5h5M16 11h.1M19 14h.1\"/>", "import": "<path d=\"M12 2v13m-5-5 5 5 5-5M4 16v5h16v-5\"/>", "local": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 21h8M12 16v5M12 5v8m-3-3 3 3 3-3\"/>", "key": "<circle cx=\"8\" cy=\"8\" r=\"5\"/><path d=\"m12 12 9 9m-4-4 3-3m-6 0 3-3\"/>", "trash": "<path d=\"M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7\"/>", "logout": "<path d=\"M10 3H4v18h6M9 12h12m-5-5 5 5-5 5\"/>"};
+function menuBtn(icon,label,fn,cls=''){
+  const b=btn('',fn,('grid-menu-btn '+cls).trim());
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML=menuIcons[icon];
+  const span=document.createElement('span');span.className='grid-menu-label';span.textContent=label;b.append(svg,span);return b;
+}
 function home(){
   view=home;
   clear();text(tr('TEAM WORK MANAGEMENT'));text(user?.email||'');
-  btn(t(0),()=>show(turbines));btn(t(1),()=>show(()=>list()));
-  btn(t(13),()=>show(search));btn(t(2),()=>show(()=>edit(null)));
+  menuBtn("turbine",t(0),()=>show(turbines));menuBtn("jobs",t(1),()=>show(()=>list()));
+  menuBtn("search",t(13),()=>show(search));menuBtn("add",t(2),()=>show(()=>edit(null)));
   text(t(10)+': '+jobs.filter(j=>j.done&&!j.nc).length+' / '+jobs.length);
-  btn(t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
-  btn(pdfWords[lang][0],()=>show(pdfMenu));
-  btn("👷 "+workerWords[lang][0],()=>show(()=>workerStats()));
-  chatButton=btn("💬 "+cw()[0],()=>show(teamChat));startChatWatch();
-  btn(t(4),()=>show(languages));
-  btn("🎮 "+(gameWords[lang]||gameWords.ru)[0],()=>show(gridGames));
+  menuBtn("nc",t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
+  menuBtn("pdf",pdfWords[lang][0],()=>show(pdfMenu));
+  menuBtn("workers",workerWords[lang][0],()=>show(()=>workerStats()));
+  chatButton=menuBtn("chat",cw()[0],()=>show(teamChat));startChatWatch();
+  menuBtn("language",t(4),()=>show(languages));
+  menuBtn("games",(gameWords[lang]||gameWords.ru)[0],()=>show(gridGames));
   if(importing){text(importProgress);}
   else {
-    btn(tr('📥 Импорт JSON с Android (GRID)'),importJson);
-    btn(tr('Импорт старых работ из этого браузера'),importLocal);
+    menuBtn('import',tr('📥 Импорт JSON с Android (GRID)').replace(/^📥\s*/, ''),importJson);
+    menuBtn('local',tr('Импорт старых работ из этого браузера'),importLocal);
   }
-  btn(tr('🔑 Пароль для APK'),()=>show(apkPassword));
-  btn(tr('♻ Корзина'),()=>show(cloudTrash));
-  btn(tr('Выйти'),()=>signOut(auth));
+  menuBtn('key',tr('🔑 Пароль для APK').replace(/^🔑\s*/, ''),()=>show(apkPassword));
+  menuBtn('trash',tr('♻ Корзина').replace(/^♻\s*/, ''),()=>show(cloudTrash));
+  menuBtn('logout',tr('Выйти'),()=>signOut(auth));
   text('GRID TEAM · Firebase default · APK Cloud v1 · Android & iPhone');
 }
 
@@ -512,7 +523,7 @@ let chatStop=null,chatRows=[],chatButton=null,chatError='',chatDraw=null;
 function stopChatWatch(){chatStop?.();chatStop=null;chatRows=[];chatButton=null;chatDraw=null;chatError=''}
 function seenKey(){return 'gridChatSeen:'+user.uid}
 function chatSeen(){if(user&&chatRows.length){const latest=Math.max(...chatRows.map(m=>m.createdAt?.toMillis?.()||0));localStorage.setItem(seenKey(),String(Math.max(latest,Number(localStorage.getItem(seenKey())||0))))}}
-function chatBadge(){if(!user||!chatButton?.isConnected)return;const seen=Number(localStorage.getItem(seenKey())||0);const n=chatRows.filter(m=>m.uid!==user.uid&&(m.createdAt?.toMillis?.()||0)>seen).length;chatButton.textContent='💬 '+cw()[0]+(n?' ('+n+')':'')}
+function chatBadge(){if(!user||!chatButton?.isConnected)return;const seen=Number(localStorage.getItem(seenKey())||0);const n=chatRows.filter(m=>m.uid!==user.uid&&(m.createdAt?.toMillis?.()||0)>seen).length;chatButton.querySelector('.grid-menu-label').textContent=cw()[0]+(n?' ('+n+')':'')}
 function startChatWatch(){if(!user||chatStop){chatBadge();return}const uid=user.uid;chatStop=onSnapshot(query(collection(db,'teamChat'),orderBy('createdAt','desc'),limit(100)),snap=>{if(user?.uid!==uid)return;chatError='';chatRows=snap.docs.map(d=>({...d.data(),id:d.id})).reverse();if(view===teamChat&&chatDraw){chatSeen();chatDraw()}chatBadge()},e=>{chatError=e.code||e.message;if(view===teamChat)chatDraw?.()})}
 function teamChat(){if(!user)return;if(view===teamChat&&document.getElementById('grid-chat-panel'))return;clear();back();text('💬 '+cw()[0]);text(cw()[6]);const panel=document.createElement('div');panel.id='grid-chat-panel';panel.style.cssText='max-height:48vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px';screen.append(panel);
 const input=field(cw()[1],'');input.maxLength=2000;const photo=document.createElement('input');photo.type='file';photo.accept='image/*';photo.setAttribute('aria-label',cw()[3]);screen.append(photo);
