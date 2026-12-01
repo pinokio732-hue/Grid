@@ -256,13 +256,13 @@ function turbines(){
 const pendingCompletion=new Set();
 function list(n=null,nc=false,q=''){
  const scroll=window.scrollY;clear();btn('← '+t(5),()=>show(n!==null?turbines:home));
- text(({ru:'Удерживай работу 0,7 сек. для отметки выполнения',en:'Hold a job for 0.7 sec to complete it',de:'Aufgabe 0,7 Sek. halten zum Erledigen',lv:'Turi darbu 0,7 sek., lai atzīmētu izpildi'})[lang]);
+ text(({ru:'Удерживай работу 0,7 сек. для выполнения или отмены',en:'Hold a job for 0.7 sec to complete or undo it',de:'Aufgabe 0,7 Sek. halten zum Erledigen oder Rückgängigmachen',lv:'Turi darbu 0,7 sek., lai atzīmētu vai atceltu izpildi'})[lang]);
  jobs.forEach(j=>{if(n!==null&&j.turbine!==n)return;if(nc&&!j.nc)return;if(q&&!(j.turbine+' '+j.name+' '+(j.description||'')).toLowerCase().includes(q.toLowerCase()))return;
  const b=btn((j.done?'✓ ':'○ ')+j.turbine+' — '+j.name+(j.nc?' · NC: '+j.nc:''),()=>show(()=>details(j.id,()=>list(n,nc,q))),j.nc?'nc':j.done?'done':'');
  b.style.touchAction='pan-y';b.style.userSelect='none';b.style.webkitTouchCallout='none';
  let timer=null,x=0,y=0,held=false;
  const cancel=()=>{clearTimeout(timer);timer=null};
- b.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;cancel();held=false;x=e.clientX;y=e.clientY;timer=setTimeout(async()=>{if(!b.isConnected)return;held=true;const current=jobs.find(a=>a.id===j.id);if(!current||current.done||current.nc||!user||pendingCompletion.has(j.id))return;pendingCompletion.add(j.id);try{const now=new Date().toISOString();await updateDoc(doc(db,'tasks',j.id),{done:true,nc:'',completedAt:now,completedBy:user.uid,completedByName:completionName(),updatedAt:now,updatedBy:user.uid});}catch(err){fail(err)}finally{pendingCompletion.delete(j.id)}},700)});
+ b.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;cancel();held=false;x=e.clientX;y=e.clientY;timer=setTimeout(async()=>{if(!b.isConnected)return;held=true;const current=jobs.find(a=>a.id===j.id);if(!current||current.nc||!user||pendingCompletion.has(j.id))return;pendingCompletion.add(j.id);try{const now=new Date().toISOString(),done=!current.done;await updateDoc(doc(db,'tasks',j.id),{done,nc:'',completedAt:done?now:'',completedBy:done?user.uid:'',completedByName:done?completionName():'',updatedAt:now,updatedBy:user.uid});}catch(err){fail(err)}finally{pendingCompletion.delete(j.id)}},700)});
  b.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>10)cancel()});
  for(const event of ['pointerup','pointercancel','pointerleave','lostpointercapture'])b.addEventListener(event,cancel);
  b.addEventListener('contextmenu',e=>e.preventDefault());
