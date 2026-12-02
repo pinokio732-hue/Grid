@@ -85,12 +85,33 @@ body{isolation:isolate}
 #grid-presence-list button.online{border-color:#39cf85;box-shadow:0 0 7px #39cf8555}
 #grid-presence-list img{width:100%;height:100%;object-fit:cover;display:block}
 @media print{#grid-presence{display:none!important}}
+
+header{position:relative;overflow:hidden;isolation:isolate}
+#grid-weather-fx{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden;border-radius:inherit}
+#grid-weather-fx i{position:absolute;display:block;font-style:normal;pointer-events:none}
+#grid-weather-fx .rain{top:-22px;width:2px;height:18px;background:linear-gradient(transparent,#8bdcff);animation:gwRain 1s linear infinite}
+#grid-weather-fx .snow{top:-20px;color:#e4f6ff;animation:gwSnow 5s linear infinite}
+#grid-weather-fx .cloud{top:0;font-size:45px;opacity:.24;animation:gwCloud 22s linear infinite}
+#grid-weather-fx .sun{right:12%;top:-22px;font-size:78px;opacity:.65;animation:gwSpin 25s linear infinite;filter:drop-shadow(0 0 15px #ffd45a)}
+#grid-weather-fx .moon{right:14%;top:0;font-size:55px;opacity:.65}
+#grid-weather-fx .star{color:#fff3bc;animation:gwTwinkle 3s ease-in-out infinite alternate}
+#grid-weather-fx .fog{inset:0;background:linear-gradient(110deg,transparent,#c6dce34d,transparent);animation:gwFog 9s ease-in-out infinite alternate}
+#grid-weather-fx .storm{inset:0;background:#cceaff;animation:gwStorm 13s linear infinite;opacity:0}
+@keyframes gwRain{to{transform:translate(-18px,150px)}}
+@keyframes gwSnow{to{transform:translate(24px,150px) rotate(180deg)}}
+@keyframes gwCloud{from{transform:translateX(-90px)}to{transform:translateX(110vw)}}
+@keyframes gwSpin{to{transform:rotate(360deg)}}
+@keyframes gwTwinkle{to{opacity:.2}}
+@keyframes gwFog{to{transform:translateX(35%)}}
+@keyframes gwStorm{0%,94%,100%{opacity:0}96%{opacity:.12}98%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#grid-weather-fx i{animation:none!important}#grid-weather-fx .rain,#grid-weather-fx .snow,#grid-weather-fx .storm{display:none}}
 </style>
 </head>
 <body>
 <canvas id="grid-live-bg" aria-hidden="true"></canvas>
 
 <header>
+<div id="grid-weather-fx" aria-hidden="true"></div>
 <h1><span class="rotor">✳</span>
 GRID
 <span class="rotor">✳</span></h1>
@@ -492,7 +513,23 @@ function watchJobNotices(){const nc=new Map(jobs.filter(j=>j.nc).map(j=>[j.id,j]
 function watchChatNotices(){const ids=new Set(chatRows.map(m=>m.id));if(noticeChats)for(const m of chatRows)if(!noticeChats.has(m.id)&&m.uid!==user?.uid&&view!==teamChat&&m.createdAt)addNotice(4,(members.find(x=>x.id===m.uid)?.name||'')+' — '+(m.text||'📷'));noticeChats=ids;}
 function noticeMenu(){const rows=noticeRows.slice();noticeRows=[];noticeBadge();clear();back();text('🔔 '+nw()[0]);if(!rows.length)text(nw()[1]);for(const r of rows){btn(nw()[r.type]+' — '+r.label+' · '+r.time.toLocaleTimeString(lang),()=>show(r.type===4?teamChat:r.type===2?()=>list(null,true):turbines));}}
 bell.onclick=()=>show(noticeMenu);
-function weather(){if(weatherBusy)return;const w=document.getElementById('weather');if(!navigator.geolocation){weatherError=true;return}weatherBusy=true;navigator.geolocation.getCurrentPosition(async p=>{try{const q=new URLSearchParams({latitude:p.coords.latitude.toFixed(3),longitude:p.coords.longitude.toFixed(3),current:'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m',hourly:'temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation_probability',wind_speed_unit:'ms',timezone:'auto',forecast_days:'2'});const r=await fetch('https://api.open-meteo.com/v1/forecast?'+q);if(!r.ok)throw Error();weatherData=await r.json();weatherError=false;const d=weatherData.current;w.innerText=d.temperature_2m+' °C\n'+d.wind_speed_10m+' / '+d.wind_gusts_10m+' m/s'}catch(e){weatherError=true;w.innerText='-- °C\n-- m/s'}finally{weatherBusy=false;if(view===weatherMenu)weatherMenu()}},()=>{weatherBusy=false;weatherError=true;w.innerText='GPS —';if(view===weatherMenu)weatherMenu()},{timeout:15000,maximumAge:600000})}
+
+function gridWeatherFX(d){
+ const layer=document.getElementById('grid-weather-fx'); if(!layer)return;
+ const code=d?.weather_code, day=d?.is_day===1;
+ const key=Number.isFinite(code)?code+':'+day:'unknown';
+ if(layer.dataset.state===key)return;layer.dataset.state=key;layer.replaceChildren();
+ if(!Number.isFinite(code))return;
+ function add(cls,txt='',left=null,delay=0,duration=null,top=null){const el=document.createElement('i');el.className=cls;el.textContent=txt;if(left!==null)el.style.left=left+'%';el.style.animationDelay=delay+'s';if(duration!==null)el.style.animationDuration=duration+'s';if(top!==null)el.style.top=top+'%';layer.append(el);}
+ if(code<=2){add(day?'sun':'moon',day?'☀️':'🌙');if(!day)for(let i=0;i<9;i++)add('star','✦',i*11,-i*.3,null,8+(i*19)%70);}
+ if(code>=1&&code<=3||code>=51){for(let i=0;i<3;i++)add('cloud','☁️',0,-i*8,24+i*3);}
+ if(code===45||code===48)add('fog');
+ if((code>=51&&code<=67)||(code>=80&&code<=82)||code>=95){for(let i=0;i<25;i++)add('rain','',i*4.2,-i*.13,.65+(i%5)*.13);}
+ if((code>=71&&code<=77)||code===85||code===86){for(let i=0;i<18;i++)add('snow','❄',i*5.7,-i*.37,3+i%4);}
+ if(code>=95)add('storm');
+}
+
+function weather(){if(weatherBusy)return;const w=document.getElementById('weather');if(!navigator.geolocation){weatherError=true;return}weatherBusy=true;navigator.geolocation.getCurrentPosition(async p=>{try{const q=new URLSearchParams({latitude:p.coords.latitude.toFixed(3),longitude:p.coords.longitude.toFixed(3),current:'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,is_day',hourly:'temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation_probability',wind_speed_unit:'ms',timezone:'auto',forecast_days:'2'});const r=await fetch('https://api.open-meteo.com/v1/forecast?'+q);if(!r.ok)throw Error();weatherData=await r.json();weatherError=false;const d=weatherData.current;gridWeatherFX(d);w.innerText=d.temperature_2m+' °C\n'+d.wind_speed_10m+' / '+d.wind_gusts_10m+' m/s'}catch(e){gridWeatherFX(null);weatherError=true;w.innerText='-- °C\n-- m/s'}finally{weatherBusy=false;if(view===weatherMenu)weatherMenu()}},()=>{weatherBusy=false;gridWeatherFX(null);weatherError=true;w.innerText='GPS —';if(view===weatherMenu)weatherMenu()},{timeout:15000,maximumAge:600000})}
 function weatherMenu(){clear();back();const l=nw();text('🌬 '+l[5]);btn(l[12],weather);text(l[14]);if(weatherError)text(l[15]);if(!weatherData)return;const d=weatherData.current,h=weatherData.hourly;const idx=Math.max(0,h.time.findIndex(t=>t>=d.time.slice(0,13)+':00'));text(d.temperature_2m+' °C · '+l[10]+': '+d.apparent_temperature+' °C');text(l[6]+': '+d.wind_speed_10m+' m/s · '+l[7]+': '+d.wind_gusts_10m+' m/s');text(l[11]+': '+d.wind_direction_10m+'° · '+l[9]+': '+d.relative_humidity_2m+'%');text(l[13]);const table=document.createElement('table');table.style.cssText='width:100%;font-size:12px;text-align:center';for(const row of [['', '°C',l[6]+' m/s',l[7]+' m/s',l[8]+' %'],...h.time.slice(idx,idx+24).map((t,i)=>[t.slice(11),h.temperature_2m[idx+i],h.wind_speed_10m[idx+i],h.wind_gusts_10m[idx+i],h.precipitation_probability[idx+i]])]){const tr=document.createElement('tr');for(const v of row){const td=document.createElement('td');td.textContent=v??'—';td.style.padding='5px 2px';tr.append(td)}table.append(tr)}screen.append(table);}
 document.getElementById('weather').onclick=()=>{show(weatherMenu);if(!weatherData)weather()};
 const gameWords={ru:['НЕТ РАБОТЫ','Очки','Рекорд','Уровень','Пауза','Продолжить','Новая игра','Игра окончена'],en:['NO WORK','Score','Best','Level','Pause','Resume','New game','Game over'],de:['KEINE ARBEIT','Punkte','Rekord','Level','Pause','Weiter','Neues Spiel','Spiel vorbei'],lv:['NAV DARBA','Punkti','Rekords','Līmenis','Pauze','Turpināt','Jauna spēle','Spēle beigusies']};
