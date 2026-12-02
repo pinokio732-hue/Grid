@@ -108,6 +108,7 @@ header{position:relative;overflow:hidden;isolation:isolate}
 
 #grid-location{position:sticky;top:0;z-index:20;display:block;width:100%;margin:0 0 8px;padding:7px 10px;background:#193c50;color:#65dcff;font-size:12px;border:1px solid #65dcff44;border-radius:10px;overflow-wrap:anywhere}
 #grid-compass{width:56px;flex:0 0 56px;padding:2px;margin:0;background:#102536cc;border:0;border-radius:12px;font-size:10px} .grid-dial{width:100%;display:block}.grid-needle{transform-origin:50px 50px;transition:transform .18s linear} #grid-compass-dialog{width:min(340px,90vw);background:#102536;color:white;border:1px solid #65dcff;border-radius:20px;padding:20px} #grid-compass-dialog::backdrop{background:#0009} #grid-compass-dialog .grid-dial{max-width:260px;margin:auto} header{gap:5px} header h1{font-size:clamp(16px,5vw,28px);white-space:nowrap} @media print{#grid-location,#grid-compass-dialog{display:none!important}}
+.grid-visual-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;align-items:center}.grid-visual-layout svg{width:100%;height:auto}.grid-visual-part{padding:8px;margin:3px 0;font-size:13px;text-align:left;border-radius:10px;overflow-wrap:anywhere}.grid-visual-part small{display:block;font-weight:normal;opacity:.8}.grid-visual-track{display:block;height:6px;background:#ffffff25;border-radius:5px;margin:6px 0;overflow:hidden}.grid-visual-track span{display:block;height:100%;border-radius:5px}
 </style>
 </head>
 <body>
@@ -296,6 +297,10 @@ async function deleteTurbine(n){
   const now=new Date().toISOString();for(const r of refs)tx.update(r,{deleted:true,deletedAt:now,deletedBy:uid,updatedAt:now,updatedBy:uid});
  });}catch(e){fail(e)}finally{turbineDeleting=false;}
 }
+const visualLabels={ru:['Лопасти','Hub','Nacelle','Tower','Foundation','Другие работы','Все работы','Выполнено','Нет работ','Схема турбины'],en:['Blades','Hub','Nacelle','Tower','Foundation','Other jobs','All jobs','Completed','No jobs','Turbine diagram'],de:['Rotorblätter','Nabe','Gondel','Turm','Fundament','Andere Arbeiten','Alle Arbeiten','Erledigt','Keine Arbeiten','Turbinenschema'],lv:['Lāpstiņas','Rumba','Gondola','Tornis','Pamati','Citi darbi','Visi darbi','Pabeigts','Nav darbu','Turbīnas shēma']};
+function visualPart(j){const name=String(j.name||'').toLowerCase(),group=name.split(' — ')[0];if(/blade|лопаст|rotorblatt|lāpsti/.test(group))return 0;if(/\bhub\b|\bnabe\b|румба/.test(group))return 1;if(/nacelle|geno|gondel|gondola/.test(group))return 2;if(/foundation|tower base|fundament|фундамент|pamati/.test(group))return 4;if(/tower|\bs[123]\b|top floor|mv cable|lowering cables|turm|башн/.test(group))return 3;return 5;}
+function turbineVisual(n){clear();btn('← '+t(5),()=>show(turbines));const w=visualLabels[lang]||visualLabels.en,rows=jobs.filter(j=>j.turbine===n),done=rows.filter(j=>j.done&&!j.nc).length;const panel=document.createElement('section');panel.className='panel';screen.append(panel);const h=document.createElement('h2');h.textContent=n+' · '+(rows.length?Math.floor(done*100/rows.length):0)+'%';panel.append(h);const layout=document.createElement('div');layout.className='grid-visual-layout';panel.append(layout);const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 180 300');svg.setAttribute('aria-label',w[9]);layout.append(svg);const side=document.createElement('div');layout.append(side);const shapes=['<path d="M77 99 Q58 43 73 9 Q91 45 85 98Z M77 103 Q27 112 8 151 Q48 140 81 110Z M85 105 Q137 110 165 145 Q119 139 83 113Z"/>','<circle cx="81" cy="105" r="12"/>','<rect x="82" y="91" width="69" height="25" rx="8"/>','<path d="M96 117 L111 276 H63 L77 117Z"/>','<rect x="38" y="276" width="98" height="12" rx="4"/>'];const stats=w.slice(0,6).map((label,i)=>{const a=rows.filter(j=>visualPart(j)===i),d=a.filter(j=>j.done&&!j.nc).length,p=a.length?Math.floor(d*100/a.length):0;return {label,a,d,p,color:a.some(j=>j.nc)?'#ef6464':!a.length?'#778997':p===100?'#32ce83':'#429aff'}});const open=i=>show(()=>list(n,false,'',i));for(const i of [3,4,2,0,1]){const g=document.createElementNS(svg.namespaceURI,'g');g.innerHTML=shapes[i];g.setAttribute('fill',stats[i].color);g.setAttribute('stroke','#c2e6f4');g.setAttribute('stroke-width','1');g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',stats[i].label);g.style.cursor='pointer';g.onclick=()=>open(i);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(i)}};svg.append(g)}stats.forEach((s,i)=>{const b=document.createElement('button');b.className='grid-visual-part';b.onclick=()=>open(i);const label=document.createElement('span');label.textContent=s.label+' · '+(s.a.length?s.p+'%':'—');const track=document.createElement('span');track.className='grid-visual-track';const fill=document.createElement('span');fill.style.cssText='width:'+s.p+'%;background:'+s.color;track.append(fill);const count=document.createElement('small');count.textContent=s.a.length?s.d+' / '+s.a.length:w[8];b.append(label,track,count);side.append(b)});btn(w[6],()=>show(()=>list(n)));}
+
 function turbines(){
   clear();back();
   const labels={ru:['Выполнено','Нет заданий'],en:['Completed','No tasks'],de:['Erledigt','Keine Aufgaben'],lv:['Pabeigts','Nav uzdevumu']}[lang]||['Completed','No tasks'];
@@ -304,7 +309,7 @@ function turbines(){
   names.forEach(n=>{
     const a=jobs.filter(j=>j.turbine===n), done=a.filter(j=>j.done&&!j.nc).length;
     const percent=done===a.length?100:Math.floor(done*100/a.length);
-    const b=btn('',()=>show(()=>list(n)));
+    const b=btn('',()=>show(()=>turbineVisual(n)));
     b.style.cssText+=';text-align:left;padding:14px;';
     const head=document.createElement('div');head.style.cssText='display:flex;justify-content:space-between;gap:8px;font-weight:bold';
     const name=document.createElement('span');name.textContent=n;
@@ -319,21 +324,22 @@ function turbines(){
 }
 const pendingCompletion=new Set();
 const gridOpenGroups=new Set();
-function list(n=null,nc=false,q=''){
- const scroll=window.scrollY;clear();btn('← '+t(5),()=>show(n!==null?(nc?()=>list(n):turbines):home));
+function list(n=null,nc=false,q='',part=null){
+ const scroll=window.scrollY;clear();btn('← '+t(5),()=>show(n!==null?(nc?()=>list(n):()=>turbineVisual(n)):home));
+ if(part!==null)text((visualLabels[lang]||visualLabels.en)[part]);
  if(!nc){const count=jobs.filter(j=>j.nc&&(n===null||j.turbine===n)).length;btn('📁 '+t(3)+' ('+count+')',()=>show(()=>list(n,true)),'nc');}
  text(({ru:'Удерживай работу 0,7 сек. для выполнения или отмены',en:'Hold a job for 0.7 sec to complete or undo it',de:'Aufgabe 0,7 Sek. halten zum Erledigen oder Rückgängigmachen',lv:'Turi darbu 0,7 sek., lai atzīmētu vai atceltu izpildi'})[lang]);
  const other=({ru:'Другие работы',en:'Other jobs',de:'Andere Arbeiten',lv:'Citi darbi'})[lang];
  const order=["Material Check", "Preperation of S3", "Preperation of S2", "Preperation of S1", "Nacelle preperations", "Powering PSP", "Tower Base", "ON S3 WHEN LIFTING", "ON S2 WHEN LIFTING", "ON S1 WHEN LIFTING", "ON TOP FLOOR WHEN LIFTING", "OTHER WORKS IN TOWER", "WHEN NACELLE AND GENO IS UP", "WHEN NABE IS UP", "WHEN BLADES ARE UP", "MV CABLE PULLING", "OTHER WORKS IN NABE", "OTHER WORKS IN NACELLE", "LOWERING CABLES", "LAST CHECKS"];
  const groups=new Map();
- for(const j of jobs){if(n!==null&&j.turbine!==n)continue;if(nc&&!j.nc)continue;if(q&&!(j.turbine+' '+j.name+' '+(j.description||'')).toLowerCase().includes(q.toLowerCase()))continue;
+ for(const j of jobs){if(part!==null&&visualPart(j)!==part)continue;if(n!==null&&j.turbine!==n)continue;if(nc&&!j.nc)continue;if(q&&!(j.turbine+' '+j.name+' '+(j.description||'')).toLowerCase().includes(q.toLowerCase()))continue;
  const name=String(j.name||''), split=name.indexOf(' — '), group=nc?j.turbine:split<0?other:name.slice(0,split);if(!groups.has(group))groups.set(group,[]);groups.get(group).push(j);}
  const rank=g=>g===other?9999:order.includes(g)?order.indexOf(g):999;
  for(const [group,rows] of [...groups].sort((a,b)=>rank(a[0])-rank(b[0]))){
- const key=JSON.stringify([n,nc,q,group]);const section=document.createElement('details');section.className='panel';section.open=nc||gridOpenGroups.has(key);section.ontoggle=()=>{if(section.open)gridOpenGroups.add(key);else gridOpenGroups.delete(key)};
+ const key=JSON.stringify([n,nc,q,part,group]);const section=document.createElement('details');section.className='panel';section.open=nc||gridOpenGroups.has(key);section.ontoggle=()=>{if(section.open)gridOpenGroups.add(key);else gridOpenGroups.delete(key)};
  const done=rows.filter(j=>j.done&&!j.nc).length,pct=Math.floor(100*done/rows.length);const summary=document.createElement('summary');summary.style.cssText='cursor:pointer;font-weight:bold;padding:10px 0';summary.textContent=nc?group+' · NC: '+rows.length:group+' ('+done+'/'+rows.length+') · '+pct+'%';if(rows.some(j=>j.nc))summary.style.color='#ff8989';section.append(summary);
  const track=document.createElement('div');track.style.cssText='height:8px;border-radius:8px;background:#ffffff30;margin:6px 0 10px;overflow:hidden';const fill=document.createElement('div');fill.style.cssText='height:100%;background:#35bf82;width:'+pct+'%';track.append(fill);if(!nc)section.append(track);screen.append(section);
- rows.forEach(j=>{const name=String(j.name||''),split=name.indexOf(' — ');const b=btn((j.done?'✓ ':'○ ')+(n===null?j.turbine+' — ':'')+(split<0?name:name.slice(split+3))+(j.nc?(nc?' · NC: '+j.nc:' · NC'):''),()=>show(()=>j.nc&&!nc?list(j.turbine,true):details(j.id,()=>list(n,nc,q))),j.nc?'nc':j.done?'done':'');section.append(b);
+ rows.forEach(j=>{const name=String(j.name||''),split=name.indexOf(' — ');const b=btn((j.done?'✓ ':'○ ')+(n===null?j.turbine+' — ':'')+(split<0?name:name.slice(split+3))+(j.nc?(nc?' · NC: '+j.nc:' · NC'):''),()=>show(()=>j.nc&&!nc?list(j.turbine,true):details(j.id,()=>list(n,nc,q,part))),j.nc?'nc':j.done?'done':'');section.append(b);
  b.style.touchAction='pan-y';b.style.userSelect='none';b.style.webkitTouchCallout='none';
  let timer=null,x=0,y=0,held=false;
  const cancel=()=>{clearTimeout(timer);timer=null};
@@ -343,6 +349,7 @@ function list(n=null,nc=false,q=''){
  b.addEventListener('contextmenu',e=>e.preventDefault());
  b.addEventListener('click',e=>{if(held){e.preventDefault();e.stopImmediatePropagation();held=false}},true);
  });}
+ if(!groups.size&&part!==null)text((visualLabels[lang]||visualLabels.en)[8]);
  if(!nc)btn('+ '+t(2),()=>show(()=>edit(null,n||'')));window.scrollTo(0,scroll);
 }
 function edit(id,n=''){clear();back();const j=jobs.find(x=>x.id===id)||{};const a=field(t(7),j.turbine||n),b=field(t(8),j.name),c=field(tr('Дата'),j.date||new Date().toISOString().slice(0,10),'date'),d=document.createElement('textarea');d.placeholder=t(9);d.value=j.description||'';screen.append(d);const worker=field(tr('Исполнитель (1–3 буквы)'),j.worker||'');btn(t(6),async()=>{if(!a.value.trim()||!b.value.trim()){alert(tr('Заполни турбину и название'));return}if(worker.value.trim().length>3){alert(tr('Исполнитель: максимум 3 буквы'));return}const ref=id?doc(db,'tasks',id):doc(collection(db,'tasks'));const item={turbine:a.value.trim(),name:b.value.trim(),date:c.value,description:d.value,worker:worker.value.trim(),done:!!j.done,nc:j.nc||'',completedAt:j.completedAt||'',updatedAt:new Date().toISOString(),updatedBy:user.uid};try{await historyWrite(ref,item,id?'edit':'create');show(()=>list())}catch(e){fail(e)}})}
