@@ -109,6 +109,8 @@ header{position:relative;overflow:hidden;isolation:isolate}
 #grid-location{position:sticky;top:0;z-index:20;display:block;width:100%;margin:0 0 8px;padding:7px 10px;background:#193c50;color:#65dcff;font-size:12px;border:1px solid #65dcff44;border-radius:10px;overflow-wrap:anywhere}
 #grid-compass{width:56px;flex:0 0 56px;padding:2px;margin:0;background:#102536cc;border:0;border-radius:12px;font-size:10px} .grid-dial{width:100%;display:block}.grid-needle{transform-origin:50px 50px;transition:transform .18s linear} #grid-compass-dialog{width:min(340px,90vw);background:#102536;color:white;border:1px solid #65dcff;border-radius:20px;padding:20px} #grid-compass-dialog::backdrop{background:#0009} #grid-compass-dialog .grid-dial{max-width:260px;margin:auto} header{gap:5px} header h1{font-size:clamp(16px,5vw,28px);white-space:nowrap} @media print{#grid-location,#grid-compass-dialog{display:none!important}}
 .grid-visual-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px;align-items:center}.grid-visual-layout svg{width:100%;height:auto}.grid-visual-part{padding:8px;margin:3px 0;font-size:13px;text-align:left;border-radius:10px;overflow-wrap:anywhere}.grid-visual-part small{display:block;font-weight:normal;opacity:.8}.grid-visual-track{display:block;height:6px;background:#ffffff25;border-radius:5px;margin:6px 0;overflow:hidden}.grid-visual-track span{display:block;height:100%;border-radius:5px}
+
+#grid-altimeter{flex:0 0 52px;width:52px;padding:3px;margin:0;font-size:11px;background:#102536cc;border:0;color:#65dcff;line-height:1.3}#grid-altimeter strong{display:block;font-size:14px}#grid-alt-dialog{background:#102536;color:white;border:1px solid #65dcff;border-radius:18px;width:min(340px,90vw);padding:16px}#grid-alt-dialog::backdrop{background:#0009}#grid-alt-dialog h2{text-align:center}header h1{font-size:clamp(16px,5vw,28px)}header{gap:4px;padding:8px}#grid-alt-dialog p{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -122,11 +124,13 @@ GRID
 <span class="rotor">✳</span></h1>
 <button id="grid-bell" type="button" hidden style="width:auto;min-width:42px;padding:8px;margin:0">🔔</button>
 <button id="grid-compass" type="button" aria-label="Compass"><svg class="grid-dial" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="#102536" stroke="#65dcff"/><g fill="#fff" font-size="11" text-anchor="middle"><text x="50" y="16" fill="#ff6666">N</text><text x="50" y="92">S</text><text x="10" y="54">W</text><text x="90" y="54">E</text></g><g class="grid-needle"><path d="M50 20 L42 50 L58 50Z" fill="#ff5555"/><path d="M50 80 L42 50 L58 50Z" fill="#dbe9ef"/></g><circle cx="50" cy="50" r="3" fill="#65dcff"/></svg><span class="grid-heading">—°</span></button>
+<button id="grid-altimeter" type="button"><span aria-hidden="true">↕</span><strong id="grid-alt-mini">— m</strong><span id="grid-alt-label">GPS</span></button>
 <div id="weather" role="button" tabindex="0">
 -- °C<br>-- m/s
 </div>
 </header>
 <dialog id="grid-compass-dialog"><h2 id="grid-compass-title">Compass</h2><svg class="grid-dial" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="#102536" stroke="#65dcff"/><g fill="#fff" font-size="11" text-anchor="middle"><text x="50" y="16" fill="#ff6666">N</text><text x="50" y="92">S</text><text x="10" y="54">W</text><text x="90" y="54">E</text></g><g class="grid-needle"><path d="M50 20 L42 50 L58 50Z" fill="#ff5555"/><path d="M50 80 L42 50 L58 50Z" fill="#dbe9ef"/></g><circle cx="50" cy="50" r="3" fill="#65dcff"/></svg><p class="grid-heading">—°</p><p id="grid-compass-status"></p><button id="grid-compass-close" type="button">×</button></dialog>
+<dialog id="grid-alt-dialog"><h2 id="grid-alt-title"></h2><p id="grid-alt-absolute"></p><p id="grid-alt-relative"></p><p id="grid-alt-accuracy"></p><p id="grid-alt-note"></p><button id="grid-alt-zero" type="button"></button><button id="grid-alt-reset" type="button"></button><button id="grid-alt-close" type="button"></button></dialog>
 <section id="grid-presence" hidden><div id="grid-presence-title"></div><div id="grid-presence-list"></div></section>
 
 <button id="grid-live-toggle" type="button" aria-pressed="true">◈</button>
@@ -762,6 +766,18 @@ function orientation(e){let h=typeof e.webkitCompassHeading==='number'?e.webkitC
 window.addEventListener('deviceorientationabsolute',orientation);window.addEventListener('deviceorientation',orientation);
 compass.onclick=async()=>{document.getElementById('grid-compass-title').textContent=words()[2];document.getElementById('grid-compass-status').textContent=words()[3];document.getElementById('grid-compass-close').textContent=words()[4];dialog.showModal();try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')await DeviceOrientationEvent.requestPermission()}catch{}};
 document.getElementById('grid-compass-close').onclick=()=>dialog.close();
+})();
+</script>
+<script>
+(()=>{
+const $=id=>document.getElementById('grid-alt-'+id),button=document.getElementById('grid-altimeter');
+const labels={ru:['Высотомер','Высота GPS (эллипсоид)','От основания','Точность по высоте','Обнулить здесь','Сбросить ноль','Закрыть','GPS может ошибаться внутри башни. Не использовать для безопасности.','Нет данных GPS','Высота'],en:['Altimeter','GPS altitude (ellipsoid)','Above base','Vertical accuracy','Zero here','Clear zero','Close','GPS may be inaccurate inside the tower. Not for safety use.','No GPS data','Altitude'],de:['Höhenmesser','GPS-Höhe (Ellipsoid)','Über Basis','Höhengenauigkeit','Hier nullen','Nullpunkt löschen','Schließen','GPS kann im Turm ungenau sein. Nicht für Sicherheitszwecke.','Keine GPS-Daten','Höhe'],lv:['Altimetrs','GPS augstums (elipsoīds)','Virs pamatnes','Augstuma precizitāte','Nullēt šeit','Dzēst nulli','Aizvērt','GPS tornī var būt neprecīzs. Neizmantot drošībai.','Nav GPS datu','Augstums']};
+let altitude=null,accuracy=null,base=null,stamp=0,watch=null;try{const v=localStorage.getItem('gridAltitudeBase');if(v!==null&&Number.isFinite(Number(v)))base=Number(v)}catch{}
+const fmt=v=>Number.isFinite(v)?Math.round(v)+' m':'—';
+function render(){const w=labels[localStorage.getItem('gridLang')]||labels.ru,valid=Number.isFinite(altitude)&&Date.now()-stamp<45000,a=valid?altitude:null,r=valid&&base!==null?a-base:null;$('mini').textContent=fmt(base===null?a:r);$('label').textContent=base===null?'GPS':'Δ GPS';button.setAttribute('aria-label',w[0]);$('title').textContent=w[0];$('absolute').textContent=w[1]+': '+fmt(a);$('relative').textContent=w[2]+': '+fmt(r);$('accuracy').textContent=w[3]+': '+(valid&&Number.isFinite(accuracy)?'± '+fmt(accuracy):'—');$('note').textContent=(valid?'':w[8]+'. ')+w[7];$('zero').textContent=w[4];$('zero').disabled=!valid;$('reset').textContent=w[5];$('close').textContent=w[6];}
+function start(){if(watch!==null||!navigator.geolocation||document.hidden)return;watch=navigator.geolocation.watchPosition(p=>{altitude=Number.isFinite(p.coords.altitude)?p.coords.altitude:null;accuracy=Number.isFinite(p.coords.altitudeAccuracy)?p.coords.altitudeAccuracy:null;stamp=p.timestamp;render()},()=>{altitude=null;render()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});}
+function stop(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;altitude=null;render()}
+button.onclick=()=>{start();render();$('dialog').showModal()};$('close').onclick=()=>$('dialog').close();$('zero').onclick=()=>{if(!Number.isFinite(altitude)||Date.now()-stamp>=45000)return;base=altitude;try{localStorage.setItem('gridAltitudeBase',String(base))}catch{}render()};$('reset').onclick=()=>{base=null;try{localStorage.removeItem('gridAltitudeBase')}catch{}render()};document.addEventListener('visibilitychange',()=>document.hidden?stop():start());window.addEventListener('pagehide',stop);window.addEventListener('pageshow',start);setInterval(render,2000);render();start();
 })();
 </script>
 </body>
