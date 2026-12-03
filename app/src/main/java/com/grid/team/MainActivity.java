@@ -360,6 +360,19 @@ toolbar.addView(weatherText, new LinearLayout.LayoutParams(dp(90), dp(48)));
             .setDuration(280).setInterpolator(new DecelerateInterpolator()).start();
     }
 
+    private void openGridOnline() {
+        Uri uri = Uri.parse("https://pinokio732-hue.github.io/Grid/");
+        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+        Bundle extras = new Bundle();
+        extras.putBinder("android.support.customtabs.extra.SESSION", null);
+        intent.putExtras(extras);
+        intent.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
+        try { startActivity(intent); }
+        catch (android.content.ActivityNotFoundException e) {
+            message(local("Установите браузер", "Install a browser", "Browser installieren", "Instalējiet pārlūku"));
+        }
+    }
+
     private void showHome() {
         jobsReturn = this::showJobs;
         selectedTurbine = null;
@@ -367,6 +380,7 @@ toolbar.addView(weatherText, new LinearLayout.LayoutParams(dp(90), dp(48)));
         TextView sub = text("TEAM WORK MANAGEMENT", 15);
         sub.setGravity(Gravity.CENTER);
         layout.addView(sub);
+        button("🌐 GRID ONLINE", this::openGridOnline);
         button(tr("\u0422\u0423\u0420\u0411\u0418\u041d\u042b"), this::showTurbines);
         button(tr("\u0420\u0410\u0411\u041e\u0422\u042b"), this::showJobs);
         button(local("\u041f\u041e\u0418\u0421\u041a", "SEARCH", "SUCHE", "MEKL\u0112\u0160ANA"), () -> showSearch("", 0));button(tr("\u0414\u041e\u0411\u0410\u0412\u0418\u0422\u042c \u0420\u0410\u0411\u041e\u0422\u0423"), () -> editJob(-1));
