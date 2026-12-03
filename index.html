@@ -83,6 +83,7 @@ body{isolation:isolate}
 #grid-presence[hidden]{display:none}#grid-presence-list{display:flex;gap:12px;overflow-x:auto;padding:8px 0}
 #grid-presence-list button{flex:0 0 48px;width:48px;height:48px;border-radius:50%;padding:0;margin:0;border:2px solid #758693;overflow:hidden;font-size:14px;background:#21465e}
 #grid-presence-list button.online{border-color:#39cf85;box-shadow:0 0 7px #39cf8555}
+#grid-presence-list .presence-person{flex:0 0 78px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0}#grid-presence-list .presence-name{font-size:11px;max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#grid-presence-list .presence-time{font-size:10px;color:#a4b7c5;line-height:1.2}#grid-presence-list .presence-time.online{color:#62df90}
 #grid-presence-list img{width:100%;height:100%;object-fit:cover;display:block}
 @media print{#grid-presence{display:none!important}}
 
@@ -736,17 +737,22 @@ async function chatPhoto(file){const url=URL.createObjectURL(file);try{const img
 const presencePanel=document.getElementById('grid-presence');
 let presenceStop=null,presenceTimer=null,presenceRows=new Map(),presenceError=false,presenceBusy=false;
 const presenceWords={ru:['Онлайн','Офлайн','Последнее посещение','Неизвестно','Статус недоступен'],en:['Online','Offline','Last seen','Unknown','Presence unavailable'],de:['Online','Offline','Zuletzt gesehen','Unbekannt','Status nicht verfügbar'],lv:['Tiešsaistē','Bezsaistē','Pēdējoreiz redzēts','Nezināms','Statuss nav pieejams']};
+function presenceRelative(r,now,w,on){
+ if(presenceError)return w[4];if(on)return w[0];const ms=r?.lastSeen?.toMillis?.();if(!Number.isFinite(ms))return w[3];
+ const mins=Math.max(0,Math.floor((now-ms)/60000));const locale=lang==='lv'?'lv':lang;const fmt=new Intl.RelativeTimeFormat(locale,{numeric:'auto',style:'short'});
+ if(mins<1)return fmt.format(0,'minute');if(mins<60)return fmt.format(-mins,'minute');if(mins<1440)return fmt.format(-Math.floor(mins/60),'hour');return fmt.format(-Math.floor(mins/1440),'day');
+}
 function renderPresence(){
  if(!user)return;const w=presenceWords[lang]||presenceWords.en,now=Date.now();
  const active=r=>{const ms=r?.lastSeen?.toMillis?.();return Number.isFinite(ms)&&now-ms<90000&&ms-now<30000};
  const people=new Map(members.map(m=>[m.id,m.name||m.id]));for(const id of presenceRows.keys())if(!people.has(id))people.set(id,id===user.uid?completionName():id);
  if(!people.has(user.uid))people.set(user.uid,completionName());
  const list=document.getElementById('grid-presence-list');list.replaceChildren();
- document.getElementById('grid-presence-title').textContent=presenceError?w[4]:'🟢 '+w[0]+' — '+[...people.keys()].filter(id=>active(presenceRows.get(id))).length;
+ document.getElementById('grid-presence-title').textContent=presenceError?w[4]:'🟢 '+w[0]+' — '+[...people.keys()].filter(id=>active(presenceRows.get(id))).length+'/'+people.size;
  for(const [id,name] of [...people].sort((a,b)=>Number(active(presenceRows.get(b[0])))-Number(active(presenceRows.get(a[0])))||a[1].localeCompare(b[1]))){
  const r=presenceRows.get(id),on=!presenceError&&active(r),b=document.createElement('button');b.type='button';b.className=on?'online':'';const initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();b.textContent=initials.length===1?name.slice(0,2).toUpperCase():initials;
  b.title=name+' · '+(presenceError?w[4]:on?w[0]:w[1]);b.setAttribute('aria-label',b.title);b.onclick=()=>alert(b.title+'\n'+w[2]+': '+(r?.lastSeen?.toDate?.().toLocaleString(lang)||w[3]));
- if(typeof r?.photo==='string'&&/^https:\/\/[^/]+\.googleusercontent\.com\//.test(r.photo)){const img=document.createElement('img');img.alt=name;img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=r.photo;b.append(img);b.style.fontSize='0';img.onerror=()=>{img.remove();b.style.fontSize='14px'}}list.append(b);
+ if(typeof r?.photo==='string'&&/^https:\/\/[^/]+\.googleusercontent\.com\//.test(r.photo)){const img=document.createElement('img');img.alt=name;img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=r.photo;b.append(img);b.style.fontSize='0';img.onerror=()=>{img.remove();b.style.fontSize='14px'}}const person=document.createElement('div');person.className='presence-person';const label=document.createElement('span');label.className='presence-name';label.textContent=name;label.title=name;const status=document.createElement('span');status.className='presence-time'+(on?' online':'');status.textContent=presenceRelative(r,now,w,on);person.append(b,label,status);list.append(person);
  }
 }
 function stopPresence(){if(presenceStop)presenceStop();clearInterval(presenceTimer);presenceStop=null;presenceTimer=null;presenceRows.clear();presenceError=false;presencePanel.hidden=true;}
