@@ -140,7 +140,8 @@ header{position:relative;overflow:hidden;isolation:isolate}
 #grid-telegram #grid-chat-picker .grid-emoji-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px}
 #grid-telegram #grid-chat-picker .grid-emoji-grid button{min-width:0;min-height:44px;font-size:23px!important;padding:4px;background:transparent!important}
 #grid-telegram #grid-chat-picker>div:first-child button{min-height:36px;padding:6px 8px}
-</style></head>
+</style><style>button.grid-sub-flipping{animation:gridTileFlip .4s ease-in-out both;pointer-events:none;transform-origin:center;will-change:transform}@media(prefers-reduced-motion:reduce){button.grid-sub-flipping{animation:none}}</style>
+</head>
 <body>
 <canvas id="grid-live-bg" aria-hidden="true"></canvas>
 
@@ -189,7 +190,17 @@ const uiTranslations={'Войдите через Google. Доступ к зад�
 const tr=s=>uiTranslations[s]?.[({en:0,de:1,lv:2})[lang]]??s;
 const t=i=>words[lang][i],clear=()=>screen.replaceChildren();
 function text(s){const p=document.createElement('p');p.textContent=s;screen.append(p);return p}
-function btn(s,fn,cls=''){const b=document.createElement('button');b.textContent=s;b.className=cls;b.onclick=fn;screen.append(b);return b}
+let gridNavPending=false;
+function gridNavClick(b,fn,event){
+ if(gridNavPending)return;
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){fn.call(b,event);return;}
+ gridNavPending=true;const previous=view,uid=user?.uid;b.classList.add('grid-sub-flipping');
+ setTimeout(()=>{gridNavPending=false;b.classList.remove('grid-sub-flipping');if(b.isConnected&&!b.disabled&&view===previous&&user?.uid===uid)fn.call(b,event)},400);
+}
+function btn(s,fn,cls=''){const b=document.createElement('button');b.textContent=s;b.className=cls;
+ const source=String(fn);const nav=fn===home||/^(?:gridTetris|gridFlight|gridTower|gridRacing)$/.test(fn?.name||'')||/^\s*\(\)\s*=>\s*(?:show\(|electroGame\(|\{lang=l;)/.test(source);
+ b.onclick=nav&&!cls.includes('grid-menu-btn')?event=>gridNavClick(b,fn,event):fn;screen.append(b);return b}
+
 function field(h,v,type='text'){const e=document.createElement('input');e.type=type;e.placeholder=h;e.value=v||'';screen.append(e);return e}
 function back(){btn('← '+t(5),home)}
 function show(fn){view=fn;fn()}
