@@ -151,6 +151,8 @@ header #grid-compass,header #grid-altimeter,header #weather{width:100%;min-width
 header #grid-compass{grid-column:1;grid-row:2}header #grid-altimeter{grid-column:2;grid-row:2}header #weather{grid-column:3;grid-row:2;white-space:pre-line}header #grid-compass .grid-dial{width:35px;height:35px}header #grid-altimeter strong{font-size:19px;color:#65dcff}header #grid-altimeter>span:first-child{font-size:18px;color:#65dcff}header #grid-compass::before,header #grid-altimeter::before,header #weather::before{font-size:10px;font-weight:600;color:#a8cbdc;content:attr(data-caption)}header #weather .gh-temp{font-size:19px;font-weight:600;color:#65dcff}header #weather .gh-wind{font-size:10px;line-height:1.35}header #weather .gh-wind b{font-weight:normal;color:#a8cbdc}header #grid-weather-fx{opacity:.35}header #weather:focus-visible{outline:2px solid #65dcff}
 </style><style>
 header #grid-compass{grid-column:2}header #grid-altimeter{grid-column:1}header #grid-compass .grid-dial{width:clamp(54px,19vw,78px);height:clamp(54px,19vw,78px);max-width:100%;flex-shrink:0}header #grid-compass,header #grid-altimeter,header #weather{min-height:110px}header #grid-compass .grid-heading{font-size:13px;font-weight:600} .grid-home-left{min-width:0;display:grid;gap:4px;align-content:start}.grid-home-head .grid-home-info p{font-size:10px;line-height:1.15;margin:1px 0}.grid-home-head .grid-home-info p:nth-child(2){font-size:9px}.grid-home-head #grid-location{position:static;z-index:auto;margin:0;padding:4px 6px;min-height:30px;font-size:10px;line-height:1.15;border-radius:12px;white-space:normal;text-align:left;overflow-wrap:anywhere}.grid-home-head{align-items:center}.grid-home-head .grid-mini-controls{align-self:center}
+</style><style>
+.grid-pdf-menu{padding:14px;border:1px solid #65dcff55;border-radius:18px;background:#102b3bdd;display:grid;gap:10px}.grid-pdf-menu h2{margin:0;color:#65dcff;font-size:18px}.grid-pdf-menu select,.grid-pdf-menu button{margin:0;width:100%;min-height:44px}.grid-pdf-summary{font-size:12px;line-height:1.6;color:#c5e8f4}.grid-pdf-compact h1{font-size:26px;letter-spacing:2px;color:#143d52;margin:10px 0 2px}.grid-pdf-compact .pdf-subtitle{font-size:15px;font-weight:bold}.grid-pdf-compact .pdf-meta{font-size:10px;color:#526473;margin:7px 0}.grid-pdf-compact .pdf-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:12px 0}.grid-pdf-compact .pdf-stats div{border:1px solid #b9c9d2;border-radius:6px;padding:7px;text-align:center}.grid-pdf-compact .pdf-stats strong,.grid-pdf-compact .pdf-stats small{display:block}.grid-pdf-compact .pdf-stats small{font-size:9px}.grid-pdf-compact table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10px;color:#182b39}.grid-pdf-compact th,.grid-pdf-compact td{padding:5px 4px;border-bottom:1px solid #cbd5db;text-align:left;vertical-align:top;overflow-wrap:anywhere}.grid-pdf-compact th{background:#e2edf2;color:#143d52}.grid-pdf-compact th:first-child{width:7%}.grid-pdf-compact th:nth-child(2){width:49%}.grid-pdf-compact th:nth-child(3){width:25%}.grid-pdf-compact .pdf-note{font-size:9px;color:#526473;white-space:pre-wrap;margin-top:3px}.grid-pdf-compact .pdf-nc{color:#a51d27;font-weight:bold}.grid-pdf-compact .pdf-done{color:#17643d;font-weight:bold}.grid-pdf-compact .pdf-open{color:#526473}.grid-pdf-compact h2{font-size:15px;margin-top:16px}.grid-pdf-compact .pdf-controls{display:flex;gap:8px}.grid-pdf-compact .pdf-controls button{flex:1;font-size:12px}.grid-pdf-compact tr{break-inside:avoid}.grid-pdf-compact thead{display:table-header-group}@media print{.grid-pdf-compact{print-color-adjust:exact;-webkit-print-color-adjust:exact}.grid-pdf-compact .pdf-controls{display:none!important}}
 </style></head>
 <body>
 <canvas id="grid-live-bg" aria-hidden="true"></canvas>
@@ -330,37 +332,26 @@ en:['EXPORT PDF','All turbines','Work report','Date','Worker','Status','Complete
 de:['PDF EXPORT','Alle Turbinen','Arbeitsbericht','Datum','Mitarbeiter','Status','Erledigt','Offen','Drucken / PDF speichern','Keine Arbeiten','Android-Fotos sind nicht enthalten','Gesamt','Bericht schließen'],
 lv:['PDF EKSPORTS','Visas turbīnas','Darbu pārskats','Datums','Darbinieks','Statuss','Pabeigts','Atvērts','Drukāt / saglabāt PDF','Nav darbu','Android foto nav iekļauti','Kopā','Aizvērt pārskatu']};
 function pdfMenu(){
-  clear();back();const w=pdfWords[lang];text(w[0]);
-  btn(w[1],()=>pdfReport(null));
-  [...new Set(jobs.map(j=>j.turbine))].forEach(n=>btn(n,()=>pdfReport(n)));
+ clear();back();const w=pdfWords[lang];const panel=document.createElement('section');panel.className='grid-pdf-menu';screen.append(panel);
+ const add=(tag,txt)=>{const e=document.createElement(tag);e.textContent=txt;panel.append(e);return e};
+ add('h2','GRID · '+w[0]);const select=add('select','');select.setAttribute('aria-label',w[1]);
+ const names=[...new Set(jobs.map(j=>j.turbine))];[w[1],...names].forEach((n,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=n;select.append(o)});
+ const filter=add('select','');filter.setAttribute('aria-label',w[5]);[w[11],w[6],w[7],'NC'].forEach((n,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=n;filter.append(o)});
+ const summary=add('div','');summary.className='grid-pdf-summary';const preview=add('button',({ru:'Предпросмотр PDF',en:'Preview PDF',de:'PDF-Vorschau',lv:'PDF priekšskatījums'})[lang]||'Preview PDF');
+ const refresh=()=>{const rows=jobs.filter(j=>select.value==='0'||j.turbine===names[Number(select.value)-1]);const done=rows.filter(j=>j.done&&!j.nc).length,nc=rows.filter(j=>j.nc).length;summary.textContent=w[11]+': '+rows.length+' · '+w[6]+': '+done+' · '+w[7]+': '+(rows.length-done-nc)+' · NC: '+nc;};
+ select.onchange=filter.onchange=refresh;refresh();preview.onclick=()=>pdfReport(select.value==='0'?null:names[Number(select.value)-1],Number(filter.value));
 }
-function pdfReport(n){
-  if(!user||!ready)return;
-  const w=pdfWords[lang], rows=jobs.filter(j=>n===null||j.turbine===n);
-  if(!rows.length){alert(w[9]);return;}
-  document.getElementById('grid-pdf-report')?.remove();
-  const report=document.createElement('section');report.id='grid-pdf-report';
-  const add=(parent,tag,value)=>{const e=document.createElement(tag);e.textContent=value;parent.append(e);return e;};
-  const controls=document.createElement('div');controls.className='pdf-controls';report.append(controls);
-  const print=add(controls,'button',w[8]);print.onclick=()=>window.print();
-  const close=add(controls,'button',w[12]);close.onclick=()=>report.remove();
-  add(report,'h1','GRID · '+w[2]);add(report,'h2',n===null?w[1]:n);
-  add(report,'div',new Date().toLocaleString(lang));
-  add(report,'div',w[11]+': '+rows.length+' · '+w[6]+': '+rows.filter(j=>j.done&&!j.nc).length+' · NC: '+rows.filter(j=>j.nc).length);
-  add(report,'p',w[10]);
-  for(const turbine of [...new Set(rows.map(j=>j.turbine))]){
-    add(report,'h2',turbine||'—');
-    for(const j of rows.filter(j=>j.turbine===turbine)){
-      const item=document.createElement('article');report.append(item);
-      add(item,'h3',j.name||'—');
-      add(item,'div',w[5]+': '+(j.nc?'NC':j.done?w[6]:w[7]));
-      add(item,'div',w[3]+': '+(j.date||'—')+' · '+w[4]+': '+(j.completedByName||j.worker||'—'));
-      if(j.completedAt)add(item,'div',w[6]+': '+j.completedAt);
-      if(j.description)add(item,'p',j.description);
-      if(j.nc)add(item,'p','NC: '+j.nc);
-    }
-  }
-  document.body.append(report);report.scrollTop=0;
+function pdfReport(n,mode=0){
+ if(!user||!ready)return;const w=pdfWords[lang],all=jobs.filter(j=>n===null||j.turbine===n),rows=all.filter(j=>mode===0||(mode===1&&j.done&&!j.nc)||(mode===2&&!j.done&&!j.nc)||(mode===3&&j.nc));
+ if(!rows.length){alert(w[9]);return;}document.getElementById('grid-pdf-report')?.remove();
+ const report=document.createElement('section');report.id='grid-pdf-report';report.className='grid-pdf-compact';
+ const add=(parent,tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;parent.append(e);return e;};
+ const controls=add(report,'div','','pdf-controls');add(controls,'button',w[8]).onclick=()=>window.print();add(controls,'button',w[12]).onclick=()=>report.remove();
+ add(report,'h1','GRID TEAM');add(report,'div',w[2]+' · '+(n===null?w[1]:n),'pdf-subtitle');add(report,'div',new Date().toLocaleString(lang),'pdf-meta');
+ const done=all.filter(j=>j.done&&!j.nc).length,nc=all.filter(j=>j.nc).length;const stats=add(report,'div','','pdf-stats');[[w[11],all.length],[w[6],done],[w[7],all.length-done-nc],['NC',nc]].forEach(([label,value])=>{const cell=add(stats,'div','');add(cell,'strong',String(value));add(cell,'small',label)});
+ add(report,'div',w[5]+': '+[w[11],w[6],w[7],'NC'][mode]+' · '+rows.length,'pdf-meta');
+ for(const turbine of [...new Set(rows.map(j=>j.turbine))]){add(report,'h2',turbine||'—');const table=add(report,'table','');const head=add(table,'thead','');const hr=add(head,'tr','');['#',w[2],w[4],w[5]].forEach(v=>add(hr,'th',v));const body=add(table,'tbody','');rows.filter(j=>j.turbine===turbine).forEach((j,i)=>{const r=add(body,'tr','');add(r,'td',String(i+1));const job=add(r,'td','');add(job,'strong',j.name||'—');if(j.description)add(job,'div',j.description,'pdf-note');if(j.nc)add(job,'div','NC: '+j.nc,'pdf-nc');const worker=add(r,'td',j.completedByName||j.worker||'—');if(j.date)add(worker,'div',j.date,'pdf-note');if(j.completedAt)add(worker,'div',j.completedAt,'pdf-note');add(r,'td',j.nc?'NC':j.done?w[6]:w[7],j.nc?'pdf-nc':j.done?'pdf-done':'pdf-open');});}
+ add(report,'p',w[10],'pdf-meta');document.body.append(report);report.scrollTop=0;
 }
 
 const turbineDeleteWords={ru:['Удалить турбину','Переместить все работы турбины в корзину?','Список работ изменился. Обнови страницу и повтори.','Слишком много работ для одной операции.'],en:['Delete turbine','Move all turbine jobs to trash?','Jobs changed. Refresh and retry.','Too many jobs for one operation.'],de:['Turbine löschen','Alle Arbeiten der Turbine in den Papierkorb verschieben?','Aufgaben geändert. Aktualisieren und erneut versuchen.','Zu viele Aufgaben für einen Vorgang.'],lv:['Dzēst turbīnu','Pārvietot visus turbīnas darbus uz atkritni?','Darbi mainīti. Atsvaidzini un mēģini vēlreiz.','Pārāk daudz darbu vienai darbībai.']};
