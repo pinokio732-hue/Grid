@@ -122,6 +122,7 @@ header{position:relative;overflow:hidden;isolation:isolate}
 .grid-home-tiles .grid-menu-btn.grid-flipping{animation:gridTileFlip .4s ease-in-out both;pointer-events:none}
 @keyframes gridTileFlip{0%{transform:rotateY(0) scale(1)}25%{transform:rotateY(35deg) scale(.95);box-shadow:0 0 18px #65dcff}50%{transform:rotateY(90deg) scale(.94)}51%{transform:rotateY(-90deg) scale(.94)}100%{transform:rotateY(0) scale(1);box-shadow:0 0 12px #65dcff88}}
 @media(prefers-reduced-motion:reduce){.grid-home-tiles .grid-menu-btn.grid-flipping{animation:none}}
+.grid-home-info{margin:4px 0 8px;padding:0 4px;overflow-wrap:anywhere}.grid-home-info p{font-size:12px;line-height:1.35;text-align:left;margin:2px 0}.grid-home-info p:first-child{font-weight:600}.grid-home-info p:nth-child(2){font-size:11px;opacity:.85}
 </style>
 <style>
 .grid-xmas{pointer-events:none}.grid-xmas-bulb{animation:gridXmasGlow 2.8s ease-in-out infinite alternate;filter:drop-shadow(0 0 2px currentColor)}.grid-xmas-snow{animation:gridXmasSnow 5s linear infinite}@keyframes gridXmasGlow{0%,20%{opacity:.45}80%,100%{opacity:1}}@keyframes gridXmasSnow{from{transform:translateY(-18px);opacity:0}20%,75%{opacity:.65}to{transform:translateY(35px);opacity:0}}@media(prefers-reduced-motion:reduce){.grid-xmas-bulb,.grid-xmas-snow{animation:none}}
@@ -261,7 +262,7 @@ if(n===null)for(const name of names)button(name+' · '+mw()[1],()=>show(()=>mapP
 function home(){
   renderPresence();
   view=home;
-  clear();text(tr('TEAM WORK MANAGEMENT'));text(user?.email||'');
+  clear();const homeInfo=document.createElement('div');homeInfo.className='grid-home-info';screen.append(homeInfo);homeInfo.append(text(tr('TEAM WORK MANAGEMENT')),text(user?.email||''));
   const tiles=document.createElement('div');tiles.className='grid-home-tiles';screen.append(tiles);
   let opening=false;
   const tile=(icon,label,fn,cls='',instant=false)=>{
@@ -276,7 +277,7 @@ function home(){
   menuIcons.time='<circle cx="12" cy="12" r="9"/><path d="M12 5v7h5"/>';
   tile("turbine",t(0),()=>show(turbines));tile("map",mw()[0],()=>show(()=>mapPanel()));tile("jobs",t(1),()=>show(()=>list()));
   tile("search",t(13),()=>show(search));tile("add",t(2),()=>show(()=>edit(null)));
-  const progress=text(t(10)+': '+jobs.filter(j=>j.done&&!j.nc).length+' / '+jobs.length);screen.insertBefore(progress,tiles);
+  const progress=text(t(10)+': '+jobs.filter(j=>j.done&&!j.nc).length+' / '+jobs.length);homeInfo.append(progress);
   tile("nc",t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
   tile("pdf",pdfWords[lang][0],()=>show(pdfMenu));
   tile("workers",workerWords[lang][0],()=>show(()=>workerStats()));
