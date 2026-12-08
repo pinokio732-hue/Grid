@@ -13,6 +13,9 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.text.InputType;
 import org.json.JSONObject;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
 
 public class MainActivity extends Activity {
     private static final String HOME = "https://pinokio732-hue.github.io/Grid/";
@@ -37,7 +40,10 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (!r.isForMainFrame()) return false;
-                if (trusted(r.getUrl().toString())) return false;
+                if (trusted(r.getUrl().toString())) {
+                    if ("apk-login".equals(r.getUrl().getFragment())) { login(); return true; }
+                    return false;
+                }
                 try { startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl())); } catch(Exception e) { Toast.makeText(MainActivity.this,"Cannot open link",Toast.LENGTH_SHORT).show(); }
                 return true;
             }
@@ -68,16 +74,42 @@ public class MainActivity extends Activity {
         if(state==null)web.loadUrl(HOME);else if(web.restoreState(state)==null)web.loadUrl(HOME);
     }
     private void login(){
+        new AlertDialog.Builder(this).setTitle("GRID · Вход")
+            .setItems(new String[]{"Google", "Email и пароль", "Забыли пароль?"}, (d,i)->{
+                if(i==0) googleLogin(); else emailLogin(i==2);
+            }).setNegativeButton("Отмена",null).show();
+    }
+    private void googleLogin(){
+        try {
+            GoogleSignInOptions opts = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestEmail().requestIdToken(getString(R.string.grid_web_client_id)).build();
+            startActivityForResult(GoogleSignIn.getClient(this,opts).getSignInIntent(),13);
+        } catch(Exception e){Toast.makeText(this,"Google: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+    private void authJs(String operation){
+        if(!trusted(web.getUrl()))return;
+        web.evaluateJavascript("import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js').then(m=>{"+operation+"}).catch(e=>alert('GRID: '+(e.code||e.message)))",null);
+    }
+    private void emailLogin(boolean reset){
         LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(32,16,32,8);
         EditText email=new EditText(this);email.setHint("Email");email.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);l.addView(email);
-        EditText pass=new EditText(this);pass.setHint("Password");pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);l.addView(pass);
-        new AlertDialog.Builder(this).setTitle("GRID · Email login").setMessage("Use the password linked to your GRID Google account in the web version.").setView(l).setNegativeButton("Cancel",null).setPositiveButton("Sign in",(d,w)->{
-            if(!trusted(web.getUrl()))return;
-            String js="import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js').then(m=>m.signInWithEmailAndPassword(m.getAuth(),"+JSONObject.quote(email.getText().toString().trim())+","+JSONObject.quote(pass.getText().toString())+")).catch(e=>alert('GRID: '+e.code))";
-            web.evaluateJavascript(js,null);pass.setText("");
+        EditText pass=new EditText(this);pass.setHint("Пароль GRID");pass.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);if(!reset)l.addView(pass);
+        new AlertDialog.Builder(this).setTitle(reset?"Восстановление пароля":"GRID · Email").setView(l).setNegativeButton("Отмена",null).setPositiveButton(reset?"Отправить письмо":"Войти",(d,w)->{
+            String address=JSONObject.quote(email.getText().toString().trim());
+            if(reset)authJs("return m.sendPasswordResetEmail(m.getAuth(),"+address+").then(()=>alert('Проверьте почту, включая спам.'))");
+            else authJs("return m.signInWithEmailAndPassword(m.getAuth(),"+address+","+JSONObject.quote(pass.getText().toString())+")");
+            pass.setText("");
         }).show();
     }
-    @Override protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==10&&chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));chooser=null;}}
+    @Override protected void onActivityResult(int r,int c,Intent d){
+        super.onActivityResult(r,c,d);
+        if(r==10&&chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));chooser=null;}
+        if(r==13){try{
+            String token=GoogleSignIn.getSignedInAccountFromIntent(d).getResult(ApiException.class).getIdToken();
+            if(token==null)throw new IllegalStateException("No ID token");
+            authJs("return m.signInWithCredential(m.getAuth(),m.GoogleAuthProvider.credential("+JSONObject.quote(token)+"))");
+        }catch(Exception e){Toast.makeText(this,"Google: "+e.getMessage()+". Попробуйте Email.",Toast.LENGTH_LONG).show();}}
+    }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==11&&geo!=null){geo.invoke(geoOrigin,checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED,false);geo=null;}if(r==12&&pending!=null){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();pending=null;}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
