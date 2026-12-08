@@ -28,6 +28,11 @@ public class MainActivity extends Activity {
         Uri u = Uri.parse(url == null ? "" : url);
         return "https".equals(u.getScheme()) && "pinokio732-hue.github.io".equals(u.getHost()) && u.getPath()!=null && u.getPath().startsWith("/Grid/");
     }
+    private boolean trustedGeoOrigin(String origin) {
+        Uri u = Uri.parse(origin == null ? "" : origin);
+        return "https".equals(u.getScheme()) && "pinokio732-hue.github.io".equals(u.getHost())
+            && (u.getPort() == -1 || u.getPort() == 443);
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
@@ -37,6 +42,7 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptCookie(true);
+        GeolocationPermissions.getInstance().clearAll();
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (!r.isForMainFrame()) return false;
@@ -61,7 +67,7 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(p.createIntent(),10); } catch(Exception e){chooser.onReceiveValue(null);chooser=null;} return true;
             }
             @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback cb){
-                if(!"https://pinokio732-hue.github.io".equals(origin)){cb.invoke(origin,false,false);return;}
+                if(!trustedGeoOrigin(origin) || !trusted(web.getUrl())){cb.invoke(origin,false,false);return;}
                 if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED){cb.invoke(origin,true,false);return;}
                 geo=cb;geoOrigin=origin;requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},11);
             }
