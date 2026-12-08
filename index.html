@@ -559,8 +559,54 @@ const ps=stats[15],gen=add('g',{}),powered=ps.a.length>0&&ps.d===ps.a.length&&!p
 
 const other=document.createElement('button');other.textContent=w[9]+' · '+stats[9].d+'/'+stats[9].a.length;other.style.color=stats[9].c;other.onclick=()=>open(9);panel.append(other);if(part!==null){const all=document.createElement('button');all.textContent=w[10];all.onclick=()=>show(()=>list(n));panel.append(all)} }
 
+const turbineAddWords={
+ ru:['Добавить турбину','Название новой турбины','Турбина-шаблон','Выбери турбину-шаблон','Работ будет создано','Создать турбину','Отмена','Введи название и выбери шаблон.','Турбина с таким названием уже существует или находится в корзине.','Для создания новой турбины нужен интернет.','Нет работ для копирования.','Слишком много работ для одной операции (максимум 499).','Создание…','Турбина создана','Будут скопированы названия и описания работ. Все работы будут открыты, без исполнителей, NC, фотографий и измерений. Проверь, что шаблон подходит для новой турбины.','Не удалось создать турбину: '],
+ en:['Add turbine','New turbine name','Template turbine','Choose a template turbine','Tasks to create','Create turbine','Cancel','Enter a name and choose a template.','A turbine with this name exists or is in the trash.','Connect to the internet to create a turbine.','No tasks to copy.','Too many tasks for one operation (maximum 499).','Creating…','Turbine created','Task names and descriptions will be copied. All tasks will be open, with no workers, NC, photos or measurements. Check that the template suits the new turbine.','Could not create turbine: '],
+ de:['Turbine hinzufügen','Name der neuen Turbine','Vorlage','Vorlagenturbine auswählen','Zu erstellende Aufgaben','Turbine erstellen','Abbrechen','Name eingeben und Vorlage auswählen.','Eine Turbine mit diesem Namen existiert oder liegt im Papierkorb.','Zum Erstellen einer Turbine ist Internet erforderlich.','Keine Aufgaben zum Kopieren.','Zu viele Aufgaben für einen Vorgang (maximal 499).','Wird erstellt…','Turbine erstellt','Aufgabennamen und Beschreibungen werden kopiert. Alle Aufgaben bleiben offen, ohne Mitarbeiter, NC, Fotos oder Messwerte. Prüfe, ob die Vorlage zur neuen Turbine passt.','Turbine konnte nicht erstellt werden: '],
+ lv:['Pievienot turbīnu','Jaunās turbīnas nosaukums','Turbīnas veidne','Izvēlies turbīnas veidni','Izveidojamo darbu skaits','Izveidot turbīnu','Atcelt','Ievadi nosaukumu un izvēlies veidni.','Turbīna ar šādu nosaukumu jau pastāv vai ir atkritnē.','Lai izveidotu turbīnu, nepieciešams internets.','Nav darbu kopēšanai.','Pārāk daudz darbu vienai darbībai (maksimums 499).','Izveido…','Turbīna izveidota','Tiks kopēti darbu nosaukumi un apraksti. Visi darbi būs atvērti, bez izpildītājiem, NC, foto un mērījumiem. Pārbaudi, vai veidne atbilst jaunajai turbīnai.','Neizdevās izveidot turbīnu: ']
+};
+const turbineNameKey=n=>String(n??'').trim().normalize('NFC').toLowerCase();
+function turbineTemplateRows(source){return jobs.filter(j=>j.turbine===source&&String(j.name??'').trim()).slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));}
+function turbineFreshTask(j,name,uid,now){return {turbine:name,name:String(j.name),description:String(j.description??''),date:now.slice(0,10),worker:'',done:false,nc:'',completedAt:'',completedBy:'',completedByName:'',completedWorkers:[],corrected:false,photos:[],ncPhotos:[],updatedAt:now,updatedBy:uid};}
+async function createGridTurbine(name,source,w){
+ const uid=user?.uid;if(!uid||!ready||!navigator.onLine)throw Error(w[9]);
+ name=String(name).trim().normalize('NFC');
+ if(!name||name.length>200||!source)throw Error(w[7]);
+ const key=turbineNameKey(name);
+ if(allJobs.some(j=>turbineNameKey(j.turbine)===key))throw Error(w[8]);
+ const rows=turbineTemplateRows(source);if(!rows.length)throw Error(w[10]);if(rows.length>499)throw Error(w[11]);
+ // The first task is a deterministic creation guard; it prevents duplicate concurrent creation of the same name by this feature.
+ const base=(await hashId('GRID-turbine-v1|'+key)).replace('grid_import_','grid_turbine_');
+ const refs=rows.map((_,i)=>doc(db,'tasks',base+'_'+i));
+ const event=doc(collection(db,'activityHistory')),now=new Date().toISOString(),worker=String(completionName()).slice(0,200);
+ await runTransaction(db,async tx=>{
+   if(user?.uid!==uid)throw Error(w[9]);
+   if((await tx.get(refs[0])).exists())throw Error(w[8]);
+   for(let i=0;i<rows.length;i++)tx.set(refs[i],turbineFreshTask(rows[i],name,uid,now));
+   tx.set(event,{uid,worker,turbine:name,job:(w[13]+' · '+rows.length).slice(0,500),action:'create',taskId:refs[0].id,createdAt:serverTimestamp()});
+ });
+ return rows.length;
+}
+function addGridTurbine(){
+ const w=turbineAddWords[lang]||turbineAddWords.en;
+ if(document.getElementById('grid-add-turbine-dialog'))return;
+ const dlg=document.createElement('dialog');dlg.id='grid-add-turbine-dialog';dlg.style.cssText='box-sizing:border-box;width:min(92vw,460px);max-height:85vh;overflow:auto;background:#102536;color:#e8f7ff;border:1px solid #65dcff;border-radius:16px;padding:16px';
+ const title=document.createElement('h2');title.textContent='＋ '+w[0];
+ const name=document.createElement('input');name.placeholder=w[1];name.setAttribute('aria-label',w[1]);name.maxLength=200;name.autocomplete='off';name.style.width='100%';name.style.boxSizing='border-box';
+ const select=document.createElement('select');select.setAttribute('aria-label',w[2]);select.style.cssText='box-sizing:border-box;width:100%;margin:12px 0;padding:12px;background:#18384b;color:white;border:1px solid #65dcff;border-radius:8px';
+ const first=document.createElement('option');first.value='';first.textContent=w[3];select.append(first);
+ for(const source of [...new Set(jobs.map(j=>j.turbine).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),lang,{numeric:true}))){const o=document.createElement('option');o.value=source;o.textContent=source+' · '+turbineTemplateRows(source).length;select.append(o)}
+ const count=document.createElement('p'),note=document.createElement('p'),status=document.createElement('p');note.textContent=w[14];note.style.fontSize='13px';status.setAttribute('role','status');
+ const save=document.createElement('button'),cancel=document.createElement('button');save.textContent=w[5];cancel.textContent=w[6];save.type=cancel.type='button';
+ let busy=false;const refresh=()=>{const n=turbineTemplateRows(select.value).length;count.textContent=w[4]+': '+n;save.disabled=busy||!name.value.trim()||!select.value||!n;};name.oninput=select.onchange=refresh;
+ cancel.onclick=()=>{if(!busy)dlg.close()};dlg.oncancel=e=>{if(busy)e.preventDefault()};dlg.onclose=()=>dlg.remove();
+ save.onclick=async()=>{if(busy)return;busy=true;name.disabled=select.disabled=cancel.disabled=true;refresh();status.textContent=w[12];try{const n=await createGridTurbine(name.value,select.value,w);dlg.close();show(turbines);alert(w[13]+' · '+n)}catch(e){status.textContent=w[15]+(e.message||e);console.error(e)}finally{busy=false;name.disabled=select.disabled=cancel.disabled=false;refresh()}};
+ dlg.append(title,name,select,count,note,status,save,cancel);document.body.append(dlg);refresh();dlg.showModal();
+}
+
 function turbines(){
   clear();back();
+  btn("＋ "+(turbineAddWords[lang]||turbineAddWords.en)[0],addGridTurbine);
   const labels={ru:['Выполнено','Нет заданий'],en:['Completed','No tasks'],de:['Erledigt','Keine Aufgaben'],lv:['Pabeigts','Nav uzdevumu']}[lang]||['Completed','No tasks'];
   const names=[...new Set(jobs.map(j=>j.turbine))];
   if(!names.length)text(labels[1]);
