@@ -195,6 +195,7 @@ public class MainActivity extends Activity {    private TextView weatherText;
         language = storage.getString("language", "ru");
         loadJobs();
         if (profileName().isEmpty()) showProfile(true); else showHome();
+        if (state == null) openGridOnline();
     }
 
     private TextView text(String value, int size) {
@@ -363,14 +364,48 @@ toolbar.addView(weatherText, new LinearLayout.LayoutParams(dp(90), dp(48)));
     private void openGridOnline() {
         Uri uri = Uri.parse("https://pinokio732-hue.github.io/Grid/");
         Intent intent = new Intent(Intent.ACTION_VIEW, uri);
-        Bundle extras = new Bundle();
-        extras.putBinder("android.support.customtabs.extra.SESSION", null);
-        intent.putExtras(extras);
-        intent.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
         try { startActivity(intent); }
         catch (android.content.ActivityNotFoundException e) {
             message(local("Установите браузер", "Install a browser", "Browser installieren", "Instalējiet pārlūku"));
         }
+    }
+
+    private JSONArray myAppList() {
+        try { return new JSONArray(storage.getString("my_apps_native", "[]")); }
+        catch (Exception e) { return new JSONArray(); }
+    }
+    private void showMyApps() {
+        page("MY APPS", this::showHome);
+        JSONArray apps = myAppList();
+        LinearLayout row = null;
+        for (int i=0; i<=apps.length(); i++) {
+            if (i%3==0) { row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL); layout.addView(row); }
+            final int index=i;
+            final boolean add=i==apps.length();
+            final String key=apps.optString(i);
+            android.content.ComponentName component=android.content.ComponentName.unflattenFromString(key);
+            LinearLayout tile=new LinearLayout(this); tile.setOrientation(LinearLayout.VERTICAL); tile.setGravity(Gravity.CENTER); tile.setPadding(dp(4),dp(10),dp(4),dp(10)); tile.setBackground(glassShape(16,true));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(110),1); lp.setMargins(dp(3),dp(3),dp(3),dp(3)); row.addView(tile,lp);
+            ImageView icon=new ImageView(this); icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            String name=add?local("Добавить", "Add app", "Hinzufügen", "Pievienot"):key;
+            if(add) icon.setImageResource(android.R.drawable.ic_input_add);
+            else try { android.content.pm.ActivityInfo info=getPackageManager().getActivityInfo(component,0); icon.setImageDrawable(info.loadIcon(getPackageManager())); name=info.loadLabel(getPackageManager()).toString(); } catch(Exception e){icon.setImageResource(android.R.drawable.sym_def_app_icon);}
+            tile.addView(icon,new LinearLayout.LayoutParams(dp(48),dp(48)));
+            TextView label=text(name,12); label.setGravity(Gravity.CENTER); label.setMaxLines(2); tile.addView(label);
+            tile.setContentDescription(name); tile.setOnClickListener(v->{if(add){pickMyApp();return;} try { Intent launch=new Intent(Intent.ACTION_MAIN); launch.addCategory(Intent.CATEGORY_LAUNCHER); launch.setComponent(component); launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(launch); } catch(Exception e){message(local("Приложение недоступно", "App unavailable", "App nicht verfügbar", "Lietotne nav pieejama"));}});
+            if(!add) tile.setOnLongClickListener(v->{new AlertDialog.Builder(this).setMessage(local("Удалить ярлык?", "Remove shortcut?", "Verknüpfung entfernen?", "Noņemt saīsni?")).setPositiveButton(android.R.string.ok,(d,w)->{JSONArray a=myAppList(); JSONArray b=new JSONArray(); for(int j=0;j<a.length();j++)if(j!=index)b.put(a.optString(j)); storage.edit().putString("my_apps_native",b.toString()).apply();showMyApps();}).setNegativeButton(android.R.string.cancel,null).show();return true;});
+        }
+        if(row!=null) for(int j=(apps.length()+1)%3;j>0&&j<3;j++){View blank=new View(this);row.addView(blank,new LinearLayout.LayoutParams(0,1,1));}
+    }
+    private void pickMyApp() {
+        Intent query=new Intent(Intent.ACTION_MAIN); query.addCategory(Intent.CATEGORY_LAUNCHER);
+        java.util.List<android.content.pm.ResolveInfo> results=getPackageManager().queryIntentActivities(query,0);
+        ArrayList<android.content.pm.ResolveInfo> choices=new ArrayList<>(); JSONArray existing=myAppList();
+        for(android.content.pm.ResolveInfo r:results){if(r.activityInfo.packageName.equals(getPackageName()))continue; String key=new android.content.ComponentName(r.activityInfo.packageName,r.activityInfo.name).flattenToString(); boolean found=false;for(int j=0;j<existing.length();j++)if(key.equals(existing.optString(j)))found=true;if(!found)choices.add(r);}
+        choices.sort((a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
+        page(local("Выбери приложение", "Choose app", "App auswählen", "Izvēlies lietotni"),this::showMyApps);
+        if(choices.isEmpty())layout.addView(text(local("Нет доступных приложений", "No available apps", "Keine verfügbaren Apps", "Nav pieejamu lietotņu"),14));
+        for(android.content.pm.ResolveInfo r:choices){LinearLayout item=new LinearLayout(this);item.setGravity(Gravity.CENTER_VERTICAL);item.setPadding(dp(12),dp(8),dp(12),dp(8));item.setBackground(glassShape(12,true));ImageView icon=new ImageView(this);icon.setImageDrawable(r.loadIcon(getPackageManager()));item.addView(icon,new LinearLayout.LayoutParams(dp(44),dp(44)));TextView label=text(r.loadLabel(getPackageManager()).toString(),16);label.setPadding(dp(12),0,0,0);item.addView(label,new LinearLayout.LayoutParams(0,-2,1));layout.addView(item);item.setOnClickListener(v->{JSONArray a=myAppList();a.put(new android.content.ComponentName(r.activityInfo.packageName,r.activityInfo.name).flattenToString());storage.edit().putString("my_apps_native",a.toString()).apply();showMyApps();});}
     }
 
     private void showHome() {
@@ -380,7 +415,8 @@ toolbar.addView(weatherText, new LinearLayout.LayoutParams(dp(90), dp(48)));
         TextView sub = text("TEAM WORK MANAGEMENT", 15);
         sub.setGravity(Gravity.CENTER);
         layout.addView(sub);
-        button("🌐 GRID ONLINE", this::openGridOnline);
+        button("🌐 GRID ONLINE / OFFLINE", this::openGridOnline);
+        button("▦ MY APPS", this::showMyApps);
         button(tr("\u0422\u0423\u0420\u0411\u0418\u041d\u042b"), this::showTurbines);
         button(tr("\u0420\u0410\u0411\u041e\u0422\u042b"), this::showJobs);
         button(local("\u041f\u041e\u0418\u0421\u041a", "SEARCH", "SUCHE", "MEKL\u0112\u0160ANA"), () -> showSearch("", 0));button(tr("\u0414\u041e\u0411\u0410\u0412\u0418\u0422\u042c \u0420\u0410\u0411\u041e\u0422\u0423"), () -> editJob(-1));
