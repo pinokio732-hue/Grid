@@ -723,7 +723,7 @@ function home(){
   const name=String(completionName()||'GRID').split('@')[0].trim().split(/\s+/)[0]||'GRID';
   const w=({ru:['Добро пожаловать,','Выполнение работ','Открыто','Турбины','Работники','Задачи','Все функции','Свернуть','Главная','Чат','Игры','Настройки','Измерения'],en:['Welcome,','Work progress','Open','Turbines','Workers','Tasks','All functions','Show less','Home','Chat','Games','Settings','Measurements'],de:['Willkommen,','Arbeitsfortschritt','Offen','Turbinen','Mitarbeiter','Aufgaben','Alle Funktionen','Weniger','Start','Chat','Spiele','Einstellungen','Messungen'],lv:['Laipni lūdzam,','Darbu progress','Atvērti','Turbīnas','Darbinieki','Uzdevumi','Visas funkcijas','Rādīt mazāk','Sākums','Čats','Spēles','Iestatījumi','Mērījumi']})[lang];
 
-  const stats=document.createElement('section');stats.className='grid-dash-progress';stats.innerHTML=`<div class="grid-progress-ring" style="--pct:${progressPct}"><strong>${progressPct}%</strong></div><div class="dash-summary"><small>${w[1]}</small><b><em>${doneJobs}</em> / ${totalJobs}</b><div class="grid-progress-track" role="progressbar" aria-label="${w[1]}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progressPct}"><span style="width:${progressPct}%"></span></div><div class="dash-open">${w[2]}: ${openJobs} · NC: ${ncJobs}</div></div><div class="grid-dash-counts"><div>${w[3]}<b>${turbineCount}</b></div><div>${w[4]}<b>${workerCount}</b></div><div>${w[5]}<b>${openJobs}</b></div></div>`;screen.append(stats);
+  const stats=document.createElement('section');stats.className='grid-dash-progress';stats.innerHTML=`<div class="grid-progress-ring" style="--pct:${progressPct}"><strong>${progressPct}%</strong></div><div class="dash-summary"><small>${w[1]}</small><b><em>${doneJobs}</em> / ${totalJobs}</b><div class="grid-progress-track" role="progressbar" aria-label="${w[1]}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progressPct}"><span style="width:${progressPct}%"></span></div><div class="dash-open">${w[2]}: ${openJobs} · NC: ${ncJobs}</div></div><div class="grid-dash-counts"><div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12v10m-3 0h6M12 12 4 16m8-4 8 4m-8-4V3"/><circle cx="12" cy="12" r="2"/></svg><span>${w[3]}</span><b>${turbineCount}</b></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M2 20v-3a7 7 0 0 1 14 0v3M17 4a3 3 0 0 1 0 6m5 10v-3a6 6 0 0 0-4-5"/></svg><span>${w[4]}</span><b>${workerCount}</b></div><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/></svg><span>${w[5]}</span><b>${openJobs}</b></div></div>`;screen.append(stats);
 
   const caption=document.createElement('div');
   caption.className='grid-home-caption';
@@ -1624,5 +1624,59 @@ body #screen>.grid-completed-list-card:not(.nc):not(.done){border-color:#5cefa2b
 #grid-telegram .tg-actions button{border-bottom:1px solid #59b6d02b;color:#eaffff}
 @media(max-width:350px){#grid-telegram .grid-chat-emblem{display:none}#grid-telegram .grid-chat-head .grid-chat-title strong{font-size:15px}#grid-telegram #grid-chat-bar>button{flex-basis:40px;width:40px;min-width:40px}}
 </style>
+
+<style id="grid-compact-middle-style">
+/* Compact home instrument strip; original controls remain available in every other view. */
+body.grid-dashboard.grid-main-page header{grid-template-rows:var(--grid-title-h) calc(var(--grid-scene-h) - var(--grid-title-h) - 5px);margin-bottom:3px}
+body.grid-dashboard.grid-main-page header #grid-altimeter,body.grid-dashboard.grid-main-page header #grid-compass,body.grid-dashboard.grid-main-page header #weather{display:none!important}
+#grid-compact-middle{display:none}
+body.grid-dashboard.grid-main-page #grid-compact-middle{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,.8fr) minmax(0,.95fr) minmax(0,.72fr);align-items:stretch;gap:0;min-height:36px;margin:2px 0 5px;border:1px solid #65e9ffb8;border-radius:22px;background:linear-gradient(180deg,#134357,#041b2b 82%);box-shadow:inset 0 1px 5px #7ceeff30,inset 0 -2px 6px #16cfff48,0 0 9px #0bd4ff25;overflow:hidden}
+#grid-compact-middle button{min-width:0;width:100%;margin:0;padding:4px 3px;min-height:36px;display:flex;align-items:center;justify-content:center;gap:3px;border:0;border-radius:0;background:transparent;box-shadow:none;color:#f0faff;font-size:clamp(9px,2.7vw,15px);line-height:1.15;font-weight:600;white-space:nowrap}
+#grid-compact-middle button+button{border-left:1px solid #61dfff40}
+#grid-compact-middle button:first-child{justify-content:flex-start;padding-left:7px;white-space:normal;text-align:left;font-size:clamp(9px,2.6vw,14px)}
+#grid-compact-middle button svg{width:clamp(12px,4vw,23px);height:auto;flex:none;color:#8ceaff;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#grid-compact-middle button:first-child svg{color:#18d4ff}
+#grid-compact-middle button span{min-width:0;overflow-wrap:anywhere}
+#grid-compact-middle button:focus-visible,#grid-compact-compass:focus-visible{outline:2px solid #a7f8ff;outline-offset:-3px}
+body.grid-dashboard.grid-main-page #grid-home-head{grid-template-columns:1fr;margin:3px 0}
+body.grid-dashboard.grid-main-page #grid-home-head .grid-home-left{display:none}
+body.grid-dashboard.grid-main-page #grid-home-head .grid-mini-controls{display:flex;width:100%;justify-content:flex-end;gap:5px}
+body.grid-dashboard.grid-main-page #grid-home-head .grid-mini-controls button{max-width:none;min-height:29px;height:29px;flex:0 1 auto;padding:3px 9px;font-size:10px}
+#grid-compact-compass{display:none!important}
+body.grid-dashboard.grid-main-page #grid-compact-compass{display:flex!important;margin-right:auto!important;align-items:center;gap:4px}
+body.grid-dashboard.grid-main-page .grid-dash-progress{grid-template-columns:clamp(65px,21vw,132px) minmax(0,1fr) minmax(78px,27%);gap:8px;padding:8px;border:1px solid #68eaffc9;border-radius:18px;background:radial-gradient(ellipse at 25% 0,#15445c 0%,transparent 75%),linear-gradient(155deg,#092f42,#031723 85%);box-shadow:inset 0 1px 8px #64e4ff24,inset 0 -3px 8px #00d9ff70,0 0 12px #00d9ff35}
+body.grid-dashboard.grid-main-page .grid-dash-progress .grid-progress-ring{width:clamp(65px,21vw,132px);height:clamp(65px,21vw,132px);background:conic-gradient(#09f77b calc(var(--pct)*1%),#235066 0);box-shadow:inset 0 0 0 1px #8df4fd66,0 0 10px #00e9a130}
+body.grid-dashboard.grid-main-page .grid-dash-progress .grid-progress-ring::before{inset:12%;background:#031c29;box-shadow:inset 0 0 9px #0005,0 0 0 1px #55e8ff40}
+body.grid-dashboard.grid-main-page .grid-dash-progress .grid-progress-ring strong{font-size:clamp(18px,5.1vw,32px)}
+body.grid-dashboard.grid-main-page .grid-dash-progress .dash-summary{border-left:1px solid #70ddff48;padding:2px 2px 2px 8px}
+body.grid-dashboard.grid-main-page .grid-dash-progress .dash-summary small{font-weight:600;font-size:clamp(10px,2.85vw,16px)}
+body.grid-dashboard.grid-main-page .grid-dash-progress .dash-summary b{font-size:clamp(17px,5vw,29px);color:#c6e2ef}
+body.grid-dashboard.grid-main-page .grid-dash-progress .dash-summary b em{color:#34fa78}
+body.grid-dashboard.grid-main-page .grid-progress-track{height:8px;background:#1e4e63;border:1px solid #58c8ec50}
+body.grid-dashboard.grid-main-page .grid-progress-track span{background:linear-gradient(90deg,#00d84c,#39fa89);box-shadow:0 0 5px #10ee7b88}
+body.grid-dashboard.grid-main-page .grid-dash-counts{padding-left:6px;gap:7px;border-left:1px solid #70ddff48}
+body.grid-dashboard.grid-main-page .grid-dash-counts div{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:3px;align-items:center;font-size:clamp(9px,2.6vw,14px);overflow-wrap:anywhere}
+body.grid-dashboard.grid-main-page .grid-dash-counts svg{width:14px;height:14px;fill:none;stroke:#80dcf5;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body.grid-dashboard.grid-main-page .grid-dash-counts b{color:#52fb8e;font-size:clamp(12px,3.8vw,20px)}
+@media(max-width:350px){body.grid-dashboard.grid-main-page .grid-dash-progress{grid-template-columns:59px minmax(0,1fr) 76px;gap:5px;padding:7px 5px}body.grid-dashboard.grid-main-page .grid-dash-progress .grid-progress-ring{width:59px;height:59px}body.grid-dashboard.grid-main-page .grid-dash-progress .dash-summary{padding-left:5px}body.grid-dashboard.grid-main-page .grid-dash-counts div{grid-template-columns:11px minmax(0,1fr) auto;gap:2px}body.grid-dashboard.grid-main-page .grid-dash-counts svg{width:11px;height:11px}body.grid-dashboard.grid-main-page .grid-dash-progress .dash-summary b{font-size:16px}}
+@media print{#grid-compact-middle,#grid-compact-compass{display:none!important}}
+</style>
+
+<script id="grid-compact-middle-script">
+(()=>{
+ const by=id=>document.getElementById(id),loc=by('grid-location'),weather=by('weather'),alt=by('grid-altimeter'),comp=by('grid-compass'),head=by('grid-home-head'),presence=by('grid-presence');
+ if(!loc||!weather||!alt||!comp||!head||!presence)return;
+ const svg=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+ const icons={loc:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/>',temp:'<path d="M7 18a5 5 0 1 1 .8-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8Z"/>',wind:'<path d="M2 8h13a3 3 0 1 0-3-3M2 12h18a2 2 0 1 1-2 2M2 16h10a3 3 0 1 1-3 3"/>',alt:'<path d="m2 19 7-11 4 6 3-4 6 9zM6 13l3 2 3-2"/>',comp:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/>'};
+ const strip=document.createElement('section');strip.id='grid-compact-middle';strip.setAttribute('aria-label','GPS / Weather');presence.before(strip);
+ function control(parent,icon,target,id){const b=document.createElement('button');b.type='button';b.id=id;b.innerHTML=svg(icons[icon])+'<span>—</span>';b.addEventListener('click',()=>target.click());parent.append(b);return b;}
+ const l=control(strip,'loc',loc,'grid-compact-location'),t=control(strip,'temp',weather,'grid-compact-temperature'),w=control(strip,'wind',weather,'grid-compact-wind'),a=control(strip,'alt',alt,'grid-compact-altitude');
+ const c=control(head.querySelector('.grid-mini-controls'),'comp',comp,'grid-compact-compass');
+ function update(b,txt,label){const span=b.lastElementChild;if(span.textContent!==txt)span.textContent=txt;if(b.title!==label){b.title=label;b.setAttribute('aria-label',label);}}
+ function sync(){const location=loc.textContent.replace(/^\s*📍\s*/u,'').trim()||'—';const temperature=weather.querySelector('.gh-temp')?.textContent||'— °C';const windText=weather.querySelector('.gh-wind')?.textContent||'— m/s';const wind=windText.includes(':')?windText.slice(windText.indexOf(':')+1).trim():windText;const altitude=by('grid-alt-mini')?.textContent||'— m';const compass=comp.querySelector('.grid-heading')?.textContent||'—°';update(l,location,loc.textContent);update(t,temperature,(weather.dataset.caption||'Weather')+' '+temperature);update(w,wind,windText);update(a,altitude,(alt.dataset.caption||'GPS')+' '+altitude);update(c,compass,(comp.dataset.caption||'Compass')+' '+compass);}
+ const observer=new MutationObserver(sync);for(const n of [loc,weather,alt,comp])observer.observe(n,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-caption']});sync();
+})();
+</script>
+
 </body>
 </html>
