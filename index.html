@@ -1453,7 +1453,8 @@ function renderPresence(){
  if(!people.has(user.uid))people.set(user.uid,completionName());
  const list=document.getElementById('grid-presence-list');list.replaceChildren();
  document.getElementById('grid-presence-title').textContent=presenceError?w[4]:'🟢 '+w[0]+' — '+[...people.keys()].filter(id=>active(presenceRows.get(id))).length+'/'+people.size;const gridDashTeam=document.querySelector('.grid-dash-team');if(gridDashTeam)gridDashTeam.textContent=document.getElementById('grid-presence-title').textContent;
- for(const [id,name] of [...people].sort((a,b)=>Number(active(presenceRows.get(b[0])))-Number(active(presenceRows.get(a[0])))||a[1].localeCompare(b[1]))){
+ const seenAt=id=>{const ms=presenceRows.get(id)?.lastSeen?.toMillis?.();return Number.isFinite(ms)?Math.min(ms,now):0;};
+ for(const [id,name] of [...people].sort((a,b)=>Number(!presenceError&&active(presenceRows.get(b[0])))-Number(!presenceError&&active(presenceRows.get(a[0])))||seenAt(b[0])-seenAt(a[0])||a[1].localeCompare(b[1],lang)||a[0].localeCompare(b[0]))){
  const r=presenceRows.get(id),on=!presenceError&&active(r),b=document.createElement('button');b.type='button';b.className=on?'online':'';const initials=name.split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();b.textContent=initials.length===1?name.slice(0,2).toUpperCase():initials;
  b.title=name+' · '+(presenceError?w[4]:on?w[0]:w[1]);b.setAttribute('aria-label',b.title);b.onclick=()=>alert(b.title+'\n'+w[2]+': '+(r?.lastSeen?.toDate?.().toLocaleString(lang)||w[3]));
  if(typeof r?.photo==='string'&&/^https:\/\/[^/]+\.googleusercontent\.com\//.test(r.photo)){const img=document.createElement('img');img.alt=name;img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=r.photo;b.append(img);b.style.fontSize='0';img.onerror=()=>{img.remove();b.style.fontSize='14px'}}const person=document.createElement('div');person.className='presence-person';const label=document.createElement('span');label.className='presence-name';label.textContent=name;label.title=name;const status=document.createElement('span');status.className='presence-time'+(on?' online':'');status.textContent=presenceRelative(r,now,w,on);person.append(b,label,status);list.append(person);
@@ -1748,6 +1749,19 @@ body.grid-login-page #screen{display:block;position:relative;margin:0 auto;width
 .grid-login-languages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:14px auto 0;max-width:260px;}.grid-login-panel .grid-login-language{min-height:36px;font-size:12px;padding:5px;box-shadow:none;border-color:#38758e;}.grid-login-panel .grid-login-language[aria-pressed=true]{border-color:#9af0ff;color:#a6f1ff;box-shadow:0 0 8px #2cddff44;}.grid-login-panel .grid-login-security{font-size:12px;color:#77e6aa;margin:17px 0 3px;}.grid-login-panel .grid-login-note{color:#98b3c2;font-size:11px;margin:6px 0 0;}.grid-login-panel button:focus-visible,.grid-login-panel input:focus-visible{outline:2px solid #9af4ff;outline-offset:2px;}.grid-login-panel button:disabled{opacity:.55;}
 @media(prefers-reduced-motion:no-preference){body.grid-login-page header h1{animation:gridLoginLogo .65s ease-out both}@keyframes gridLoginLogo{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}}
 @media(max-width:350px){.grid-login-panel{padding:12px 10px}.grid-login-panel .grid-login-sub{margin-bottom:12px}}
+</style>
+<style id="grid-team-neon-style">
+body #grid-presence,body.grid-dashboard #grid-presence{box-sizing:border-box;margin:6px 0 8px;padding:8px 9px 5px;border:1px solid #65dcff99;border-radius:17px;background:radial-gradient(ellipse at 12% 0%,#1d57716b,transparent 65%),linear-gradient(155deg,#103247f5,#061b29f5);box-shadow:inset 0 1px 5px #b2f3ff36,inset 0 -2px 8px #2fdfff45,0 0 9px #27c7ed29;}
+body #grid-presence-title,body.grid-dashboard #grid-presence-title{color:#d8f6ff;font-size:12px;font-weight:600;letter-spacing:.015em;}
+body #grid-presence-list,body.grid-dashboard #grid-presence-list{gap:7px;padding:8px 2px 6px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#36778b transparent;overscroll-behavior-x:contain;}
+body #grid-presence-list .presence-person,body.grid-dashboard #grid-presence-list .presence-person{flex:0 0 calc((100% - 21px)/4);min-width:72px;gap:4px;box-sizing:border-box;}
+body #grid-presence-list button,body.grid-dashboard #grid-presence-list button{box-sizing:border-box;display:grid;place-items:center;flex:0 0 52px;width:52px;height:52px;min-height:52px;padding:0;margin:0 0 2px;border-radius:50%;border:2px solid #85c9e0;background:radial-gradient(circle at 30% 20%,#2b6076,#0b293b 75%);color:#e2f9ff;font-weight:700;font-size:18px;box-shadow:0 0 8px #36c5ed40,inset 0 0 5px #6ce4ff55;}
+body #grid-presence-list button.online,body.grid-dashboard #grid-presence-list button.online{border-color:#54f4a0;box-shadow:0 0 11px #43ed9990,inset 0 0 6px #43ed9955;}
+body #grid-presence-list button img{width:100%;height:100%;object-fit:cover;border-radius:50%;}
+body #grid-presence-list .presence-name,body.grid-dashboard #grid-presence-list .presence-name{font-size:12px;line-height:1.2;font-weight:600;max-width:100%;color:#e2f5fc;}
+body #grid-presence-list .presence-time,body.grid-dashboard #grid-presence-list .presence-time{font-size:10px;line-height:1.2;color:#a6c5d5;white-space:nowrap;}
+body #grid-presence-list .presence-time.online,body.grid-dashboard #grid-presence-list .presence-time.online{color:#67efa7;}
+body #grid-presence-list button:focus-visible{outline:2px solid #b7f5ff;outline-offset:3px;}
 </style>
 </body>
 </html>
