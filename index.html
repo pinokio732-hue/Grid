@@ -158,6 +158,15 @@ header #grid-compass{grid-column:2}header #grid-altimeter{grid-column:1}header #
 .grid-turbine-actions>button{width:100%;min-width:0;min-height:44px;height:auto;margin:0;padding:7px 5px;border-radius:12px;font-size:clamp(12px,3.55vw,14px);line-height:1.2;font-weight:600;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation}
 .grid-turbine-actions>button.nc{background:#913b3b}
 </style>
+<style>
+/* Compact home language control */
+#grid-home-summary{display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:5px;align-items:center}
+#grid-home-summary>p{grid-column:1;min-width:0}
+#grid-home-summary>.grid-language-mini{grid-column:2;grid-row:1/span 3;align-self:center;justify-self:end;box-sizing:border-box;width:44px;min-width:44px;height:40px;min-height:40px;padding:2px;margin:0;border:1px solid #65dcff88;border-radius:12px;background:#193c50;color:#65dcff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:600;line-height:1;touch-action:manipulation}
+#grid-home-summary>.grid-language-mini svg{width:17px;height:17px;flex:none}
+#grid-home-summary>.grid-language-mini:focus-visible{outline:2px solid #65dcff;outline-offset:2px}
+@media print{.grid-language-mini{display:none!important}}
+</style>
 </head>
 <body>
 <canvas id="grid-live-bg" aria-hidden="true"></canvas>
@@ -447,6 +456,9 @@ function home(){
   menuIcons.hotel='<path d="M3 19V5M3 15h18v4M3 11h18v4M7 11V8h5v3M21 19v-8"/>';tile('hotel',({ru:'ГОСТИНИЦЫ',en:'HOTELS',de:'HOTELS',lv:'VIESNĪCAS'})[lang],()=>show(hotelsMenu));tile("turbine",t(0),()=>show(turbines));tile("map",mw()[0],()=>show(()=>mapPanel()));tile("jobs",t(1),()=>show(()=>list()));
   tile("search",t(13),()=>show(search));tile("add",t(2),()=>show(()=>edit(null)));
   const progress=text(t(10)+': '+jobs.filter(j=>j.done&&!j.nc).length+' / '+jobs.length);homeInfo.append(progress);
+  const languageButton=document.createElement('button');languageButton.type='button';languageButton.className='grid-language-mini';languageButton.title=t(4);languageButton.setAttribute('aria-label',t(4)+' · '+lang.toUpperCase());
+  languageButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/></svg>';
+  const languageCode=document.createElement('span');languageCode.textContent=lang.toUpperCase();languageButton.append(languageCode);languageButton.onclick=()=>show(languages);homeInfo.append(languageButton);
   tile("nc",t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
   tile("pdf",pdfWords[lang][0],()=>show(pdfMenu));
 
@@ -459,7 +471,6 @@ function home(){
   tile("apps",(myAppsWords[lang]||myAppsWords.ru)[0],()=>show(myAppsMenu));
   menuIcons.sound='<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>';
   tile("sound",(soundWords[lang]||soundWords.ru)[0],()=>show(gridSoundMenu));
-  tile("language",t(4),()=>show(languages));
   tile("games",(gameWords[lang]||gameWords.ru)[0],()=>show(gridGames));
   if(importing){text(importProgress);}
   else {
