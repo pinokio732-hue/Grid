@@ -123,6 +123,32 @@ header{position:relative;overflow:hidden;isolation:isolate}
 @keyframes gridTileFlip{0%{transform:rotateY(0) scale(1)}25%{transform:rotateY(35deg) scale(.95);box-shadow:0 0 18px #65dcff}50%{transform:rotateY(90deg) scale(.94)}51%{transform:rotateY(-90deg) scale(.94)}100%{transform:rotateY(0) scale(1);box-shadow:0 0 12px #65dcff88}}
 @media(prefers-reduced-motion:reduce){.grid-home-tiles .grid-menu-btn.grid-flipping{animation:none}}
 .grid-home-info{margin:4px 0 8px;padding:0 4px;overflow-wrap:anywhere;min-width:0}.grid-home-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px;margin:4px 0 6px}.grid-home-head .grid-home-info{margin:0}.grid-home-head #grid-live-toggle{margin:0;white-space:nowrap;font-size:11px;padding:7px}.grid-home-head[hidden]{display:none}.grid-home-info p{font-size:12px;line-height:1.35;text-align:left;margin:2px 0}.grid-home-info p:first-child{font-weight:600}.grid-home-info p:nth-child(2){font-size:11px;opacity:.85}
+.grid-start-hero{position:relative;overflow:hidden;margin:8px 0 12px;padding:16px;border:1px solid #73dfff44;border-radius:24px;background:linear-gradient(145deg,#214664f2,#10263ddd 58%,#0b1a2bfb);box-shadow:0 12px 32px #02121f55,inset 0 1px 0 #b7efff18}
+.grid-start-hero::before{content:'';position:absolute;inset:-30% -10% auto auto;width:220px;height:220px;background:radial-gradient(circle,#65dcff30,transparent 68%);pointer-events:none}
+.grid-start-hero::after{content:'';position:absolute;inset:auto auto -60px -80px;width:240px;height:180px;background:radial-gradient(circle,#ffffff10,transparent 70%);pointer-events:none}
+.grid-start-top{display:grid;grid-template-columns:minmax(0,1.2fr) auto;gap:12px;align-items:center;position:relative;z-index:1}
+.grid-start-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid #65dcff55;border-radius:999px;background:#0e2135b5;color:#90ebff;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.grid-start-title{margin:10px 0 6px;font-size:clamp(22px,6vw,30px);line-height:1.08;font-weight:800}
+.grid-start-sub{margin:0;color:#d7ebf5;font-size:13px;line-height:1.35;opacity:.95}
+.grid-start-figure{width:min(37vw,150px);min-width:100px;aspect-ratio:1/1;display:grid;place-items:center;border-radius:22px;background:linear-gradient(180deg,#17334dcc,#0a1727ee);border:1px solid #86e4ff44;box-shadow:inset 0 1px 0 #e6fbff22,0 8px 22px #04101c55}
+.grid-start-figure svg{width:82%;height:auto;filter:drop-shadow(0 8px 14px #02111988)}
+.grid-start-stats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.grid-start-card{padding:10px 10px 12px;border-radius:18px;background:linear-gradient(160deg,#16314aee,#0c1f30dd);border:1px solid #87deff2b;box-shadow:inset 0 1px 0 #ffffff10}
+.grid-start-card b{display:block;font-size:18px;line-height:1.1;margin-top:5px;color:#fff}
+.grid-start-card span{display:block;font-size:10px;color:#a8c4d2;letter-spacing:.06em;text-transform:uppercase}
+.grid-start-progress{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;position:relative;z-index:1;margin-top:14px;padding:12px;border-radius:20px;background:linear-gradient(160deg,#10263de8,#153750ea);border:1px solid #7ae7ff33}
+.grid-progress-ring{--pct:0;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#66e4ff calc(var(--pct)*1%),#ffffff1c 0);position:relative;box-shadow:0 0 18px #4ccce93a}
+.grid-progress-ring::before{content:'';position:absolute;inset:8px;border-radius:50%;background:#0e1d2d;box-shadow:inset 0 0 0 1px #8feeff20}
+.grid-progress-ring strong{position:relative;z-index:1;font-size:22px;line-height:1;font-weight:800;color:#fff}
+.grid-progress-label small{display:block;color:#98b8c8;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.grid-progress-label b{display:block;font-size:17px;line-height:1.2;margin:3px 0 4px}
+.grid-progress-track{height:8px;border-radius:999px;background:#ffffff1c;overflow:hidden}
+.grid-progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#67e2ff,#26b7ff)}
+.grid-start-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;z-index:1;margin-top:12px;font-size:12px;color:#c8deea}
+.grid-start-footer .dot{width:9px;height:9px;border-radius:50%;background:#48d26e;box-shadow:0 0 10px #48d26e}
+.grid-home-caption{margin:6px 2px 2px;color:#94b6c7;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+@media(max-width:520px){.grid-start-top{grid-template-columns:minmax(0,1fr) 108px}.grid-start-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-start-card{padding:9px 8px 10px}.grid-start-card b{font-size:16px}.grid-start-progress{grid-template-columns:76px minmax(0,1fr)}.grid-progress-ring{width:76px;height:76px}.grid-progress-ring::before{inset:7px}.grid-progress-ring strong{font-size:19px}.grid-start-sub{font-size:12px}}
+
 </style>
 <style>
 .grid-xmas{pointer-events:none}.grid-xmas-bulb{animation:gridXmasGlow 2.8s ease-in-out infinite alternate;filter:drop-shadow(0 0 2px currentColor)}.grid-xmas-snow{animation:gridXmasSnow 5s linear infinite}@keyframes gridXmasGlow{0%,20%{opacity:.45}80%,100%{opacity:1}}@keyframes gridXmasSnow{from{transform:translateY(-18px);opacity:0}20%,75%{opacity:.65}to{transform:translateY(35px);opacity:0}}@media(prefers-reduced-motion:reduce){.grid-xmas-bulb,.grid-xmas-snow{animation:none}}
@@ -439,7 +465,38 @@ function home(){
   gridHeaderWeather(weatherData?.current);
   renderPresence();
   view=home;
-  clear();const homeInfo=document.getElementById('grid-home-summary');homeInfo.append(text(tr('TEAM WORK MANAGEMENT')),text(user?.email||''));
+  clear();
+  const homeInfo=document.getElementById('grid-home-summary');
+  const doneJobs=jobs.filter(j=>j.done&&!j.nc).length;
+  const ncJobs=jobs.filter(j=>j.nc).length;
+  const openJobs=jobs.filter(j=>!j.done&&!j.nc).length;
+  const totalJobs=jobs.length;
+  const progressPct=totalJobs?Math.round(doneJobs/totalJobs*100):0;
+  const turbineCount=[...new Set(jobs.map(j=>String(j.turbine||'').trim()).filter(Boolean))].length;
+  const workerCount=(Array.isArray(members)&&members.length)?members.length:[...new Set(jobs.map(j=>String(j.worker||'').trim()).filter(Boolean))].length;
+  const rawName=(user?.displayName||user?.email||'GRID').split('@')[0].trim();
+  const firstName=(rawName||'GRID').replace(/[._-]+/g,' ').trim().split(/\s+/)[0]||'GRID';
+  homeInfo.append(text(tr('TEAM WORK MANAGEMENT')),text(user?.email||''));
+
+  const hero=document.createElement('section');
+  hero.className='grid-start-hero';
+  const welcome=(lang==='ru'?'Добро пожаловать, ':lang==='de'?'Willkommen, ':lang==='lv'?'Laipni lūdzam, ':'Welcome, ')+firstName;
+  const statusLabel='GRID PRO';
+  const subtitle=(lang==='ru'?'Центр управления бригадой, турбинами и измерениями. Всё главное — на одном экране.':lang==='de'?'Steuerzentrale für Team, Turbinen und Messungen. Alles Wichtige auf einem Bildschirm.':lang==='lv'?'Komandas, turbīnu un mērījumu vadības centrs. Viss svarīgais vienā ekrānā.':'Control center for team, turbines and measurements. Everything important on one screen.');
+  const completedLabel=(lang==='ru'?'выполнено':lang==='de'?'erledigt':lang==='lv'?'pabeigts':'completed');
+  const totalLabel=(lang==='ru'?'всего работ':lang==='de'?'Aufgaben gesamt':lang==='lv'?'darbi kopā':'total jobs');
+  const workerLabel=(lang==='ru'?'работники':lang==='de'?'Mitarbeiter':lang==='lv'?'darbinieki':'workers');
+  const turbineLabel=(lang==='ru'?'турбины':lang==='de'?'Turbinen':lang==='lv'?'turbīnas':'turbines');
+  const openLabel=(lang==='ru'?'открыто':lang==='de'?'offen':lang==='lv'?'atvērti':'open');
+  const ncLabel='NC';
+  const liveLabel=(lang==='ru'?'В сети и готово к работе':lang==='de'?'Online und einsatzbereit':lang==='lv'?'Tiešsaistē un gatavs darbam':'Online and ready to work');
+  hero.innerHTML=`<div class="grid-start-top"><div><span class="grid-start-badge">${statusLabel}</span><h2 class="grid-start-title"></h2><p class="grid-start-sub">${subtitle}</p></div><div class="grid-start-figure" aria-hidden="true"><svg viewBox="0 0 180 180" fill="none"><defs><linearGradient id="gTower" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4fbff"/><stop offset="1" stop-color="#8fb4c9"/></linearGradient><linearGradient id="gBlade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a5c2d4"/></linearGradient></defs><circle cx="90" cy="90" r="74" fill="#143048" stroke="#6ce6ff33"/><path d="M84 148L90 56l6 92H84z" fill="url(#gTower)"/><rect x="76" y="146" width="28" height="6" rx="3" fill="#7ca1b7"/><circle cx="90" cy="54" r="10" fill="#eef7fb" stroke="#9cc4d8"/><path d="M90 54L134 32c11-5 17-5 21-3-2 5-7 10-17 16L99 61z" fill="url(#gBlade)"/><path d="M90 54L49 25c-9-6-14-10-15-15 5 0 11 2 20 9l40 29z" fill="url(#gBlade)"/><path d="M90 54L90 105c0 12 2 17 6 21 4-4 6-10 6-20V61z" fill="url(#gBlade)" transform="rotate(-122 90 54)" opacity=".97"/><circle cx="90" cy="54" r="4" fill="#6de4ff"/></svg></div></div><div class="grid-start-progress"><div class="grid-progress-ring" style="--pct:${progressPct}"><strong>${progressPct}%</strong></div><div class="grid-progress-label"><small>${completedLabel}</small><b>${doneJobs} / ${totalJobs} · ${totalLabel}</b><div class="grid-progress-track"><span style="width:${progressPct}%"></span></div><div class="grid-start-sub" style="margin-top:7px">${openJobs} ${openLabel} · ${ncJobs} ${ncLabel}</div></div></div><div class="grid-start-stats"><div class="grid-start-card"><span>${turbineLabel}</span><b>${turbineCount}</b></div><div class="grid-start-card"><span>${workerLabel}</span><b>${workerCount}</b></div><div class="grid-start-card"><span>${openLabel}</span><b>${openJobs}</b></div></div><div class="grid-start-footer"><span style="display:inline-flex;align-items:center;gap:8px">${({ru:"Рабочая панель",en:"Work dashboard",de:"Arbeitsübersicht",lv:"Darbu pārskats"})[lang]}</span><span>GRID TEAM · Firebase</span></div>`;
+  hero.querySelector('.grid-start-title').textContent=welcome;
+  screen.append(hero);
+  const caption=document.createElement('div');
+  caption.className='grid-home-caption';
+  caption.textContent=(lang==='ru'?'Быстрый доступ':lang==='de'?'Schnellzugriff':lang==='lv'?'Ātrā piekļuve':'Quick access');
+  screen.append(caption);
   const tiles=document.createElement('div');tiles.className='grid-home-tiles';screen.append(tiles);
   let opening=false;
   const tile=(icon,label,fn,cls='',instant=false)=>{
@@ -453,15 +510,15 @@ function home(){
   menuIcons.history='<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>';
   menuIcons.time='<circle cx="12" cy="12" r="9"/><path d="M12 5v7h5"/>';
   menuIcons.simulator=menuIcons.turbine;tile("simulator",({ru:"УПРАВЛЕНИЕ ТУРБИНОЙ",en:"TURBINE CONTROL",de:"ANLAGENSTEUERUNG",lv:"TURBĪNAS VADĪBA"})[lang],()=>show(turbineLoading));
-  menuIcons.hotel='<path d="M3 19V5M3 15h18v4M3 11h18v4M7 11V8h5v3M21 19v-8"/>';tile('hotel',({ru:'ГОСТИНИЦЫ',en:'HOTELS',de:'HOTELS',lv:'VIESNĪCAS'})[lang],()=>show(hotelsMenu));tile("turbine",t(0),()=>show(turbines));tile("map",mw()[0],()=>show(()=>mapPanel()));tile("jobs",t(1),()=>show(()=>list()));
+  menuIcons.hotel='<path d="M3 19V5M3 15h18v4M3 11h18v4M7 11V8h5v3M21 19v-8"/>';
+  tile('hotel',({ru:'ГОСТИНИЦЫ',en:'HOTELS',de:'HOTELS',lv:'VIESNĪCAS'})[lang],()=>show(hotelsMenu));tile("turbine",t(0),()=>show(turbines));tile("map",mw()[0],()=>show(()=>mapPanel()));tile("jobs",t(1),()=>show(()=>list()));
   tile("search",t(13),()=>show(search));tile("add",t(2),()=>show(()=>edit(null)));
-  const progress=text(t(10)+': '+jobs.filter(j=>j.done&&!j.nc).length+' / '+jobs.length);homeInfo.append(progress);
+  const progress=text(t(10)+': '+doneJobs+' / '+jobs.length);homeInfo.append(progress);
   const languageButton=document.createElement('button');languageButton.type='button';languageButton.className='grid-language-mini';languageButton.title=t(4);languageButton.setAttribute('aria-label',t(4)+' · '+lang.toUpperCase());
   languageButton.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/></svg>';
   const languageCode=document.createElement('span');languageCode.textContent=lang.toUpperCase();languageButton.append(languageCode);languageButton.onclick=()=>show(languages);homeInfo.append(languageButton);
   tile("nc",t(3)+' ('+jobs.filter(j=>j.nc).length+')',()=>show(()=>list(null,true)),'nc');
   tile("pdf",pdfWords[lang][0],()=>show(pdfMenu));
-
   tile("workers",workerWords[lang][0],()=>show(()=>workerStats()));
   tile("history",hw()[0],()=>show(historyMenu));
   tile("time",(timeWords[lang]||timeWords.ru)[0],()=>show(timeMenu));
@@ -472,8 +529,7 @@ function home(){
   menuIcons.sound='<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>';
   tile("sound",(soundWords[lang]||soundWords.ru)[0],()=>show(gridSoundMenu));
   tile("games",(gameWords[lang]||gameWords.ru)[0],()=>show(gridGames));
-  if(importing){text(importProgress);}
-  else {
+  if(importing){text(importProgress);} else {
     tile('import',tr('📥 Импорт JSON с Android (GRID)').replace(/^📥\s*/, ''),importJson,'',true);
     tile('local',tr('Импорт старых работ из этого браузера'),importLocal);
   }
@@ -483,6 +539,7 @@ function home(){
   gridArrangeTiles(tiles);
   text('GRID TEAM · Firebase default · APK Cloud v1 · Android & iPhone');
 }
+
 
 const workerWords={ru:['РАБОТНИКИ','Все турбины','Выполнено','Без исполнителя','Нет выполненных заданий','Доля выполненных заданий по исполнителю','Всего заданий'],en:['WORKERS','All turbines','Completed','Unassigned','No completed tasks','Share of completed tasks by worker','Total tasks'],de:['MITARBEITER','Alle Turbinen','Erledigt','Ohne Mitarbeiter','Keine erledigten Aufgaben','Anteil erledigter Aufgaben je Mitarbeiter','Aufgaben insgesamt'],lv:['DARBINIEKI','Visas turbīnas','Pabeigts','Bez izpildītāja','Nav pabeigtu uzdevumu','Pabeigto uzdevumu daļa katram darbiniekam','Uzdevumu kopskaits']};
 function workerStats(selected=null){
