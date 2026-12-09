@@ -1,4 +1,4 @@
-const CACHE='grid-offline-20261209-v20-all-icons';
+const CACHE='grid-offline-20261209-v21-neon-chat';
 const ROOT=new URL('./',self.location.href);
 const SDK=['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(x=>'https://www.gstatic.com/firebasejs/13.4.0/'+x);
 const SHELL=['index.html','grid_background.jpg','icon-192.png','icon-512.png','manifest.json'].map(x=>new URL(x,ROOT).href);
