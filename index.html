@@ -834,7 +834,7 @@ function home(){
   // Preserve custom ordering and expose the full menu with a single tap.
   tiles.classList.add('dash-collapsed');const more=document.createElement('button');more.type='button';more.className='grid-dash-more';more.textContent=w[6]+' ▾';more.setAttribute('aria-expanded','false');more.onclick=()=>{const collapsed=tiles.classList.toggle('dash-collapsed');more.textContent=collapsed?w[6]+' ▾':w[7]+' ▴';more.setAttribute('aria-expanded',String(!collapsed))};screen.append(more);
 
-  text('GRID TEAM · v38').className='grid-dash-foot';
+  text('GRID TEAM · v39').className='grid-dash-foot';
 }
 
 
@@ -1032,6 +1032,13 @@ function choosePerformer(){return new Promise(resolve=>{const w=performerWords[l
 async function markGridJob(id){if(!user||pendingCompletion.has(id))return;const uid=user.uid,j=jobs.find(x=>x.id===id);if(!j)return;pendingCompletion.add(id);try{const done=!j.done,p=done?await choosePerformer():null;if(done&&!p||user?.uid!==uid)return;const current=jobs.find(x=>x.id===id);if(!current||current.done!==j.done||current.nc!==j.nc)return;const now=new Date().toISOString();await historyUpdate(id,{done,nc:done?'':current.nc||'',completedAt:done?now:'',completedBy:done?p[0].id:'',completedByName:done?p.map(m=>m.name).join(', '):'',completedWorkers:done?p:[],updatedAt:now,updatedBy:uid})}catch(e){fail(e)}finally{pendingCompletion.delete(id)}}
 
 const gridOpenGroups=new Set();
+function gridJobCompletionLabel(j){
+ const missing=({ru:'Время не указано',en:'Time not recorded',de:'Zeit nicht erfasst',lv:'Laiks nav norādīts'})[lang]||'Time not recorded';
+ if(!j.completedAt)return missing;
+ const date=typeof j.completedAt.toDate==='function'?j.completedAt.toDate():new Date(j.completedAt);
+ if(!Number.isFinite(date.getTime()))return missing;
+ return new Intl.DateTimeFormat(({ru:'ru-RU',en:'en-GB',de:'de-DE',lv:'lv-LV'})[lang]||'en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
+}
 function list(n=null,nc=false,q='',part=null){
  const scroll=window.scrollY;clear();btn('← '+t(5),()=>show(n!==null?(nc?()=>list(n):part!==null?()=>list(n):turbines):home));
  let turbineActions=null;
@@ -1051,7 +1058,13 @@ function list(n=null,nc=false,q='',part=null){
  const done=rows.filter(j=>j.done&&!j.nc).length,pct=Math.floor(100*done/rows.length);const summary=document.createElement('summary');summary.style.cssText='cursor:pointer;font-weight:bold;padding:10px 0';summary.textContent=nc?group+' · NC: '+rows.length:group+' ('+done+'/'+rows.length+') · '+pct+'%';if(rows.some(j=>j.nc))summary.style.color='#ff8989';section.append(summary);
  const track=document.createElement('div');track.style.cssText='height:8px;border-radius:8px;background:#ffffff30;margin:6px 0 10px;overflow:hidden';const fill=document.createElement('div');fill.style.cssText='height:100%;background:#35bf82;width:'+pct+'%';track.append(fill);
  if(groupGrid){section.classList.add('grid-job-group');summary.replaceChildren();const name=document.createElement('span');name.className='grid-group-name';name.textContent=group;const counts=document.createElement('span');counts.className='grid-group-count';counts.textContent=done+'/'+rows.length+' · '+pct+'%'+(pct===100?' ✓':'');summary.append(name,counts,track);groupGrid.append(section)}else{if(!nc)section.append(track);screen.append(section)}
- rows.forEach(j=>{const name=String(j.name||''),split=name.indexOf(' — ');const b=btn((j.done?'✓ ':'○ ')+(n===null?j.turbine+' — ':'')+(split<0?name:name.slice(split+3))+(j.nc?(nc?' · NC: '+j.nc:' · NC'):''),()=>show(()=>j.nc&&!nc?list(j.turbine,true):details(j.id,()=>list(n,nc,q,part))),j.nc?'nc':j.done?'done':'');section.append(b);
+ const taskGrid=document.createElement('div');taskGrid.className='grid-task-cards';section.append(taskGrid);
+ rows.forEach(j=>{const name=String(j.name||''),split=name.indexOf(' — ');const b=btn((j.done?'✓ ':'○ ')+(n===null?j.turbine+' — ':'')+(split<0?name:name.slice(split+3))+(j.nc?(nc?' · NC: '+j.nc:' · NC'):''),()=>show(()=>j.nc&&!nc?list(j.turbine,true):details(j.id,()=>list(n,nc,q,part))),j.nc?'nc':j.done?'done':'');
+ const title=b.textContent;b.classList.add('grid-task-card');b.replaceChildren();
+ const status=document.createElement('span');status.className='grid-task-status';status.setAttribute('aria-hidden','true');status.textContent=j.nc?'!':j.done?'✓':'○';
+ const label=document.createElement('span');label.className='grid-task-title';label.textContent=title.replace(/^[✓○] /,'');b.append(status,label);
+ if(j.done&&!j.nc){const stamp=document.createElement('span');stamp.className='grid-task-time';stamp.textContent='◷ '+gridJobCompletionLabel(j);b.append(stamp);}
+ taskGrid.append(b);
  b.style.touchAction='pan-y';b.style.userSelect='none';b.style.webkitTouchCallout='none';
  let timer=null,x=0,y=0,held=false;
  const cancel=()=>{clearTimeout(timer);timer=null};
@@ -1852,6 +1865,16 @@ body:has(#grid-live-toggle[aria-pressed=false]) .grid-brand-rotor{animation-play
 #gr-radio .gr-volume-row{padding:4px 6px;border-radius:20px;background:#03131e;border:1px solid #32c6ec7a;margin:5px 0 0;gap:7px}#gr-radio #gr-volume{height:29px}#gr-radio #gr-volume::-webkit-slider-runnable-track{height:9px;background:linear-gradient(90deg,#00d7ff var(--vol,70%),#163c51 var(--vol,70%));border:1px solid #32b6d84d;border-radius:6px}#gr-radio #gr-volume::-webkit-slider-thumb{width:19px;height:19px;margin-top:-6px;background:linear-gradient(145deg,#efffff,#56889e 45%,#102d40);border:1px solid #7ceeff}#gr-vol-value{flex:0 0 35px!important;font-size:11px;color:#a6eaff;text-align:right}
 .gr-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0 0}#gr-radio .gr-preset{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:57px;padding:5px 3px;border-radius:10px;text-align:center;overflow-wrap:anywhere;white-space:normal}#gr-radio .gr-preset span{font-size:18px;color:#6ce8ff}#gr-radio .gr-preset strong{font-size:10px;line-height:1.2;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#gr-radio .gr-preset.active{border-color:#6bfaff;box-shadow:inset 0 0 8px #19e9ff88,0 0 9px #26deff66}#gr-radio .gr-preset.active span{color:#55ffba}
 @media(prefers-reduced-motion:reduce){#gr-radio .gr-wave i{animation:none!important}}body:has(#grid-live-toggle[aria-pressed=false]) #gr-radio .gr-wave i{animation:none!important}
+</style>
+<style id="grid-task-cards-v39">
+/* GRID v39: compact task cards; the stored completion timestamp is unchanged. */
+body #screen .grid-task-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:stretch;margin:8px 0 0;min-width:0}
+body.grid-dashboard #screen .grid-task-cards>.grid-task-card,body #screen .grid-task-cards>.grid-task-card{box-sizing:border-box;display:grid;grid-template-columns:19px minmax(0,1fr);grid-template-rows:1fr auto;align-content:center;align-items:start;gap:4px 6px;width:100%;min-width:0;max-width:100%;min-height:66px;height:auto;margin:0!important;padding:9px 7px!important;text-align:left;white-space:normal;overflow-wrap:anywhere;border-radius:12px!important;font-size:clamp(11px,3.35vw,15px)!important;line-height:1.24;font-weight:600;}
+body #screen .grid-task-card .grid-task-status{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;font-size:13px;font-weight:800;line-height:1;background:#183c50;color:#b5efff;flex:none;}
+body #screen .grid-task-card.done .grid-task-status{background:linear-gradient(145deg,#2cdb80,#087a43);color:#fff;box-shadow:0 0 6px #23ff8255;}
+body #screen .grid-task-card.nc .grid-task-status{background:#a82d38;color:#fff;}
+body #screen .grid-task-card .grid-task-title{min-width:0;overflow-wrap:anywhere;white-space:normal;align-self:start;}
+body #screen .grid-task-card .grid-task-time{grid-column:2;font-size:clamp(9px,2.7vw,12px);font-weight:500;line-height:1.2;color:#c0f6d8;white-space:normal;overflow-wrap:anywhere;align-self:end;font-variant-numeric:tabular-nums;}
 </style>
 </body>
 </html>
