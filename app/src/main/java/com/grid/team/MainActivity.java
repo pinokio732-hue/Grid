@@ -13,6 +13,14 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.text.InputType;
 import org.json.JSONObject;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import androidx.core.content.FileProvider;
+import android.content.ClipData;
+import android.util.Base64;
+import java.io.*;
+import java.util.Collections;
+import java.util.UUID;
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.gms.common.api.ApiException;
@@ -24,6 +32,12 @@ public class MainActivity extends Activity {
     private PermissionRequest pending;
     private GeolocationPermissions.Callback geo;
     private String geoOrigin;
+    private static final int SAVE_PDF = 21;
+    private static final long MAX_PDF = 40L * 1024 * 1024;
+    private File pdfFile, pendingSave;
+    private FileOutputStream pdfStream;
+    private String pdfId, pdfMode;
+    private long pdfExpected, pdfReceived;
     private boolean trusted(String url) {
         Uri u = Uri.parse(url == null ? "" : url);
         return "https".equals(u.getScheme()) && "pinokio732-hue.github.io".equals(u.getHost()) && u.getPath()!=null && u.getPath().startsWith("/Grid/");
@@ -77,7 +91,99 @@ public class MainActivity extends Activity {
                 if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else{pending=r;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},12);}
             }
         });
+        new Thread(this::cleanOldPdfCache).start();
+        installPdfBridge();
+        if(state!=null){String path=state.getString("gridPendingPdf");if(path!=null)pendingSave=new File(path);}
         if(state==null)web.loadUrl(HOME);else if(web.restoreState(state)==null)web.loadUrl(HOME);
+    }
+    private void cleanOldPdfCache(){
+        File base=new File(getCacheDir(),"grid-pdf");
+        File[] dirs=base.listFiles();if(dirs==null)return;
+        long cutoff=System.currentTimeMillis()-7L*24*60*60*1000;
+        for(File dir:dirs){if(!dir.isDirectory()||dir.lastModified()>=cutoff)continue;
+            File[] files=dir.listFiles();if(files!=null)for(File file:files)if(file.isFile()&&file.lastModified()<cutoff)file.delete();
+            dir.delete();
+        }
+    }
+    private void abortPdf() {
+        if(pdfStream!=null)try{pdfStream.close();}catch(IOException ignored){}
+        pdfStream=null;
+        if(pdfFile!=null)pdfFile.delete();
+        pdfFile=null;pdfId=null;pdfMode=null;pdfReceived=0;pdfExpected=0;
+    }
+    private void installPdfBridge(){
+        if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+        WebViewCompat.addWebMessageListener(web,"gridNativePdf",Collections.singleton("https://pinokio732-hue.github.io"),
+            (view,message,origin,isMainFrame,reply)->{
+                if(!isMainFrame||!trustedGeoOrigin(origin.toString())||!trusted(view.getUrl()))return;
+                JSONObject response=new JSONObject();
+                String id="",stage="";
+                try{
+                    JSONObject m=new JSONObject(message.getData());
+                    id=m.getString("id");stage=m.getString("stage");
+                    if(!id.matches("[A-Za-z0-9_-]{1,80}"))throw new IOException("Invalid transfer ID");
+                    if("begin".equals(stage)){
+                        if(pendingSave!=null)throw new IOException("Finish the current download first");
+                        abortPdf();
+                        long size=m.getLong("size");String mode=m.getString("mode");
+                        if(size<5||size>MAX_PDF||!("save".equals(mode)||"share".equals(mode)))throw new IOException("Invalid PDF export");
+                        String name=m.getString("name").replaceAll("[^A-Za-z0-9._-]","_");
+                        if(name.length()>140||!name.endsWith(".pdf")||name.startsWith("."))name="GRID-report.pdf";
+                        File base=new File(getCacheDir(),"grid-pdf");
+                        File dir=new File(base,UUID.randomUUID().toString());
+                        if(!dir.mkdirs())throw new IOException("Cannot create PDF directory");
+                        pdfFile=new File(dir,name);pdfStream=new FileOutputStream(pdfFile);
+                        pdfId=id;pdfMode=mode;pdfExpected=size;pdfReceived=0;
+                    }else if("chunk".equals(stage)){
+                        if(!id.equals(pdfId)||pdfStream==null)throw new IOException("No active PDF export");
+                        String chunk=m.getString("data");if(chunk.length()>100000)throw new IOException("PDF chunk too large");
+                        byte[] bytes=Base64.decode(chunk,Base64.DEFAULT);
+                        if(pdfReceived+bytes.length>pdfExpected)throw new IOException("Invalid PDF size");
+                        pdfStream.write(bytes);pdfReceived+=bytes.length;
+                    }else if("end".equals(stage)){
+                        if(!id.equals(pdfId)||pdfStream==null||pdfReceived!=pdfExpected)throw new IOException("Incomplete PDF");
+                        pdfStream.close();pdfStream=null;
+                        try(FileInputStream in=new FileInputStream(pdfFile)){
+                            byte[] header=new byte[5];if(in.read(header)!=5||!"%PDF-".equals(new String(header,java.nio.charset.StandardCharsets.US_ASCII)))throw new IOException("Not a PDF");
+                        }
+                        File file=pdfFile;
+                        if("share".equals(pdfMode)){
+                            Uri uri=FileProvider.getUriForFile(this,getPackageName()+".gridpdf",file);
+                            Intent send=new Intent(Intent.ACTION_SEND).setType("application/pdf");
+                            send.putExtra(Intent.EXTRA_STREAM,uri);send.setClipData(ClipData.newRawUri(file.getName(),uri));
+                            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(send,"GRID · PDF"));
+                        }else{
+                            Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pdf");
+                            save.addCategory(Intent.CATEGORY_OPENABLE);save.putExtra(Intent.EXTRA_TITLE,file.getName());
+                            pendingSave=file;
+                            try{startActivityForResult(save,SAVE_PDF);}catch(Exception e){pendingSave=null;throw e;}
+                        }
+                        pdfFile=null;pdfId=null;pdfMode=null;
+                    }else if("cancel".equals(stage)){
+                        if(id.equals(pdfId))abortPdf();
+                    }else throw new IOException("Unknown PDF operation");
+                    response.put("ok",true);
+                }catch(Exception e){
+                    if(id.equals(pdfId)||"begin".equals(stage))abortPdf();
+                    try{response.put("ok",false);response.put("error",e.getMessage()==null?"PDF export failed":e.getMessage());}catch(Exception ignored){}
+                }
+                try{response.put("id",id);response.put("stage",stage);reply.postMessage(response.toString());}catch(Exception ignored){}
+            });
+    }
+    private void savePdfResult(int result,Intent data){
+        File file=pendingSave;pendingSave=null;
+        if(file==null)return;
+        if(result==RESULT_OK&&data!=null&&data.getData()!=null){
+            new Thread(()->{
+                try(InputStream in=new FileInputStream(file);OutputStream out=getContentResolver().openOutputStream(data.getData(),"w")){
+                    if(out==null)throw new IOException("Cannot open destination");
+                    byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)out.write(b,0,n);
+                    runOnUiThread(()->Toast.makeText(this,"PDF сохранён",Toast.LENGTH_SHORT).show());
+                }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"PDF: "+e.getMessage(),Toast.LENGTH_LONG).show());}
+                finally{file.delete();}
+            }).start();
+        }else {file.delete();Toast.makeText(this,"Сохранение PDF отменено",Toast.LENGTH_SHORT).show();}
     }
     private void login(){
         new AlertDialog.Builder(this).setTitle("GRID · Вход")
@@ -109,6 +215,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int r,int c,Intent d){
         super.onActivityResult(r,c,d);
+        if(r==SAVE_PDF){savePdfResult(c,d);return;}
         if(r==10&&chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));chooser=null;}
         if(r==13){try{
             String token=GoogleSignIn.getSignedInAccountFromIntent(d).getResult(ApiException.class).getIdToken();
@@ -117,6 +224,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){Toast.makeText(this,"Google: "+e.getMessage()+". Попробуйте Email.",Toast.LENGTH_LONG).show();}}
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==11&&geo!=null){geo.invoke(geoOrigin,checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED,false);geo=null;}if(r==12&&pending!=null){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();pending=null;}}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);if(pendingSave!=null)b.putString("gridPendingPdf",pendingSave.getAbsolutePath());}
+    @Override protected void onDestroy(){abortPdf();super.onDestroy();}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }
