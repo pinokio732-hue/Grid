@@ -1738,13 +1738,13 @@ body.grid-login-page #screen{display:block;position:relative;margin:0 auto;width
 <style id="grid-team-neon-style">
 body #grid-presence,body.grid-dashboard #grid-presence{box-sizing:border-box;margin:6px 0 8px;padding:8px 9px 5px;border:1px solid #65dcff99;border-radius:17px;background:radial-gradient(ellipse at 12% 0%,#1d57716b,transparent 65%),linear-gradient(155deg,#103247f5,#061b29f5);box-shadow:inset 0 1px 5px #b2f3ff36,inset 0 -2px 8px #2fdfff45,0 0 9px #27c7ed29;}
 body #grid-presence-title,body.grid-dashboard #grid-presence-title{color:#d8f6ff;font-size:12px;font-weight:600;letter-spacing:.015em;}
-body #grid-presence-list,body.grid-dashboard #grid-presence-list{gap:7px;padding:8px 2px 6px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#36778b transparent;overscroll-behavior-x:contain;}
-body #grid-presence-list .presence-person,body.grid-dashboard #grid-presence-list .presence-person{flex:0 0 calc((100% - 21px)/4);min-width:72px;gap:4px;box-sizing:border-box;}
+body #grid-presence-list,body.grid-dashboard #grid-presence-list{justify-content:flex-start;gap:3px;padding:8px 2px 6px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#36778b transparent;overscroll-behavior-x:contain;}
+body #grid-presence-list .presence-person,body.grid-dashboard #grid-presence-list .presence-person{flex:0 0 62px;min-width:0;max-width:62px;gap:4px;box-sizing:border-box;}
 body #grid-presence-list button,body.grid-dashboard #grid-presence-list button{box-sizing:border-box;display:grid;place-items:center;flex:0 0 52px;width:52px;height:52px;min-height:52px;padding:0;margin:0 0 2px;border-radius:50%;border:2px solid #85c9e0;background:radial-gradient(circle at 30% 20%,#2b6076,#0b293b 75%);color:#e2f9ff;font-weight:700;font-size:18px;box-shadow:0 0 8px #36c5ed40,inset 0 0 5px #6ce4ff55;}
 body #grid-presence-list button.online,body.grid-dashboard #grid-presence-list button.online{border-color:#54f4a0;box-shadow:0 0 11px #43ed9990,inset 0 0 6px #43ed9955;}
 body #grid-presence-list button img{width:100%;height:100%;object-fit:cover;border-radius:50%;}
 body #grid-presence-list .presence-name,body.grid-dashboard #grid-presence-list .presence-name{font-size:12px;line-height:1.2;font-weight:600;max-width:100%;color:#e2f5fc;}
-body #grid-presence-list .presence-time,body.grid-dashboard #grid-presence-list .presence-time{font-size:10px;line-height:1.2;color:#a6c5d5;white-space:nowrap;}
+body #grid-presence-list .presence-time,body.grid-dashboard #grid-presence-list .presence-time{font-size:10px;line-height:1.2;color:#a6c5d5;white-space:normal;max-width:100%;overflow-wrap:anywhere;}
 body #grid-presence-list .presence-time.online,body.grid-dashboard #grid-presence-list .presence-time.online{color:#67efa7;}
 body #grid-presence-list button:focus-visible{outline:2px solid #b7f5ff;outline-offset:3px;}
 </style>
@@ -1787,6 +1787,12 @@ body.grid-dashboard #screen .grid-gravity-stage>.grid-gravity-toggle{position:re
 .grid-gravity-stage .grid-gravity-toggle:active{transform:scale(.97)}.grid-gravity-stage .grid-gravity-toggle:focus-visible{outline:2px solid #fff;outline-offset:7px}
 @media(max-width:350px){.grid-brand-sub{letter-spacing:.055em}.grid-brand-stripes{gap:1px}.grid-brand-stripes i{width:3px;height:5px}.grid-brand-emblem{width:31px}}
 @media print{.grid-gravity-stage{display:none!important}}
+</style>
+<style id="grid-brand-spin-compact">
+.grid-brand-rotor{transform-box:view-box;transform-origin:32px 32px;animation:gridBrandSpin 8s linear infinite;}
+@keyframes gridBrandSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+body:has(#grid-live-toggle[aria-pressed=false]) .grid-brand-rotor{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.grid-brand-rotor{animation:none}}
 </style>
 </body>
 </html>
