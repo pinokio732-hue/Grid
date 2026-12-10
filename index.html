@@ -2087,5 +2087,18 @@ body #screen .grid-task-card .grid-task-time{grid-column:2;font-size:clamp(9px,2
 #gr-radio .gr-presets{margin:5px!important}
 @media(prefers-reduced-motion:reduce){#gr-radio .gr-player-copy:before{animation:none!important}}
 </style>
+
+<style id="grid-disco-4">
+/* Full bleed artwork, independent of the surrounding dashboard padding. */
+#gr-radio .gr-gravity{grid-column:1/-1!important;width:100vw!important;max-width:none!important;justify-self:center!important;margin-inline:0!important;position:relative!important;left:auto!important;right:auto!important;box-sizing:border-box!important}
+#gr-radio .gr-player-copy:before{width:100vw!important;left:50%!important;right:auto!important;margin-left:-50vw!important;animation-name:gridFogFull!important}
+@keyframes gridFogFull{from{transform:scale(1)}to{transform:scale(1.025)}}
+#gr-radio .gr-player-copy{isolation:isolate}
+#gr-radio #gr-play{display:block!important;position:relative!important;padding:0!important;line-height:0!important;font-size:0!important;color:transparent!important;text-shadow:none!important;box-sizing:border-box!important}
+#gr-radio #gr-play:before{content:none!important}
+#gr-radio #gr-play:after{position:absolute!important;left:50%!important;top:50%!important;margin:0!important;transform:translate(-50%,-50%)!important;width:25px!important;height:29px!important;border:0!important;background:#e6fcff!important;clip-path:polygon(0 0,100% 50%,0 100%);box-shadow:none!important;border-radius:0!important;filter:drop-shadow(0 0 6px #65dcff)}
+#gr-radio:has(.gr-player[data-state=playing]) #gr-play:after{width:24px!important;height:28px!important;clip-path:none!important;background:linear-gradient(90deg,#e6fcff 0 34%,transparent 34% 66%,#e6fcff 66% 100%)!important;box-shadow:none!important;border-radius:2px!important;transform:translate(-50%,-50%)!important}
+@media(prefers-reduced-motion:reduce){#gr-radio .gr-player-copy:before{animation:none!important}}
+</style>
 </body>
 </html>
