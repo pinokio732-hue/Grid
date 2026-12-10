@@ -26,7 +26,63 @@ import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.gms.common.api.ApiException;
 
 public class MainActivity extends Activity {
-    private static final String HOME = "https://pinokio732-hue.github.io/Grid/";
+    private static final String HOME = "https://pinokio732-hue.github.io/Grid/index.html";
+    private static final String FALLBACK = "https://pinokio732-hue.github.io/Grid/";
+    private final android.os.Handler networkHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int networkAttempt;
+    private boolean networkFailed;
+    private android.widget.FrameLayout root;
+    private LinearLayout networkPanel;
+    private android.widget.TextView networkStatus;
+    private final Runnable retryTask = () -> loadNetworkAttempt();
+    private void startNetworkLoad() {
+        networkHandler.removeCallbacks(retryTask);
+        networkAttempt = 0;
+        loadNetworkAttempt();
+    }
+    private void loadNetworkAttempt() {
+        if (isFinishing() || isDestroyed()) return;
+        networkFailed = false;
+        networkPanel.setVisibility(android.view.View.GONE);
+        web.stopLoading();
+        web.getSettings().setCacheMode(networkAttempt == 3 ? WebSettings.LOAD_CACHE_ELSE_NETWORK : WebSettings.LOAD_DEFAULT);
+        web.loadUrl(networkAttempt == 2 ? FALLBACK : HOME);
+    }
+    private void networkError(String url, String detail) {
+        if (!trusted(url) || networkFailed) return;
+        networkFailed = true;
+        networkPanel.setVisibility(android.view.View.VISIBLE);
+        networkHandler.removeCallbacks(retryTask);
+        if (networkAttempt < 3) {
+            networkAttempt++;
+            networkStatus.setText("Повторное подключение… " + networkAttempt + "/3");
+            networkHandler.postDelayed(retryTask, 1800L);
+        } else {
+            networkStatus.setText("Нет подключения к GRID.\n" + detail + "\nПроверьте Wi-Fi и повторите попытку.");
+        }
+    }
+    private void createNetworkPanel() {
+        root = new android.widget.FrameLayout(this);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1,-1));
+        networkPanel = new LinearLayout(this);
+        networkPanel.setOrientation(LinearLayout.VERTICAL);
+        networkPanel.setGravity(android.view.Gravity.CENTER);
+        networkPanel.setPadding(32,32,32,32);
+        networkPanel.setBackgroundColor(0xff08131d);
+        android.widget.TextView title = new android.widget.TextView(this);
+        title.setText("GRID · NETWORK"); title.setTextSize(26); title.setTextColor(0xff65dcff);
+        networkPanel.addView(title);
+        networkStatus = new android.widget.TextView(this);
+        networkStatus.setTextColor(0xffeeeeee); networkStatus.setTextSize(16);
+        networkStatus.setGravity(android.view.Gravity.CENTER); networkStatus.setPadding(0,24,0,24);
+        networkPanel.addView(networkStatus);
+        android.widget.Button retry = new android.widget.Button(this);
+        retry.setText("Повторить подключение"); retry.setOnClickListener(v -> startNetworkLoad());
+        networkPanel.addView(retry);
+        root.addView(networkPanel,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        networkPanel.setVisibility(android.view.View.GONE);
+        setContentView(root);
+    }
     private WebView web;
     private ValueCallback<Uri[]> chooser;
     private PermissionRequest pending;
@@ -50,7 +106,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        setContentView(web);
+        createNetworkPanel();
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
         s.setGeolocationEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(true);
@@ -67,9 +123,19 @@ public class MainActivity extends Activity {
                 try { startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl())); } catch(Exception e) { Toast.makeText(MainActivity.this,"Cannot open link",Toast.LENGTH_SHORT).show(); }
                 return true;
             }
+            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (r.isForMainFrame()) networkError(r.getUrl().toString(), e.getDescription().toString());
+            }
+            @Override public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                if (r.isForMainFrame()) networkError(r.getUrl().toString(), "HTTP " + e.getStatusCode());
+            }
             @Override public void onPageFinished(WebView v,String url) {
-                if (!trusted(url)) return;
-                v.evaluateJavascript("if(!window.gridApkLogin){window.gridApkLogin=true;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&/google/i.test(b.textContent)&&/sign in|войти|anmelden|piesl/i.test(b.textContent)){e.preventDefault();e.stopImmediatePropagation();location.href='https://pinokio732-hue.github.io/Grid/#apk-login';}},true);}",null);
+                if (!trusted(url) || networkFailed) return;
+                networkHandler.removeCallbacks(retryTask);
+                networkPanel.setVisibility(android.view.View.GONE);
+                v.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+                networkAttempt = 0;
+                v.evaluateJavascript("if(!window.gridApkLogin){window.gridApkLogin=true;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&/google/i.test(b.textContent)&&/sign in|войти|anmelden|piesl/i.test(b.textContent)){e.preventDefault();e.stopImmediatePropagation();location.hash='apk-login';}},true);}",null);
             }
             @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload) {
                 if (trusted(url)&&url.endsWith("#apk-login")) { v.evaluateJavascript("history.replaceState(null,'',location.pathname+location.search)",null); login(); }
@@ -94,7 +160,7 @@ public class MainActivity extends Activity {
         new Thread(this::cleanOldPdfCache).start();
         installPdfBridge();
         if(state!=null){String path=state.getString("gridPendingPdf");if(path!=null)pendingSave=new File(path);}
-        if(state==null)web.loadUrl(HOME);else if(web.restoreState(state)==null)web.loadUrl(HOME);
+        if(state==null)startNetworkLoad();else if(web.restoreState(state)==null)startNetworkLoad();
     }
     private void cleanOldPdfCache(){
         File base=new File(getCacheDir(),"grid-pdf");
@@ -225,6 +291,6 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==11&&geo!=null){geo.invoke(geoOrigin,checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED,false);geo=null;}if(r==12&&pending!=null){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();pending=null;}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);if(pendingSave!=null)b.putString("gridPendingPdf",pendingSave.getAbsolutePath());}
-    @Override protected void onDestroy(){abortPdf();super.onDestroy();}
+    @Override protected void onDestroy(){networkHandler.removeCallbacks(retryTask);abortPdf();super.onDestroy();}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }
