@@ -12,22 +12,41 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-
       - name: Build APK
         run: gradle assembleDebug --no-daemon
-
+      - name: Sign APK
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GRID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.GRID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GRID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.GRID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Missing keystore secret}"
+          : "${STORE_PASSWORD:?Missing store password}"
+          : "${KEY_ALIAS:?Missing key alias}"
+          : "${KEY_PASSWORD:?Missing key password}"
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/grid-signing.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER=$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -x "$APKSIGNER"
+          mkdir -p signed
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out signed/app-debug.apk app/build/outputs/apk/debug/app-debug.apk
+          "$APKSIGNER" verify --verbose --print-certs signed/app-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Grid-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: signed/app-debug.apk
           if-no-files-found: error
