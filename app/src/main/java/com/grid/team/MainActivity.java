@@ -103,6 +103,8 @@ public class MainActivity extends Activity {
         return "https".equals(u.getScheme()) && "pinokio732-hue.github.io".equals(u.getHost())
             && (u.getPort() == -1 || u.getPort() == 443);
     }
+    private static java.lang.ref.WeakReference<MainActivity> widgetActivity = new java.lang.ref.WeakReference<>(null);
+    static boolean widgetCommand(String cmd){MainActivity a=widgetActivity.get();if(a==null||a.isFinishing()||a.isDestroyed()||!a.trusted(a.web.getUrl())||!("play".equals(cmd)||"prev".equals(cmd)||"next".equals(cmd)))return false;a.web.evaluateJavascript("document.getElementById('gr-"+cmd+"')?.click()",null);return true;}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
@@ -135,6 +137,7 @@ public class MainActivity extends Activity {
                 networkPanel.setVisibility(android.view.View.GONE);
                 v.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
                 networkAttempt = 0;
+                v.evaluateJavascript("if(!window.gridWidgetTimer){const sync=()=>{const a=document.getElementById('gr-audio');if(!a||!window.gridWidget)return;const n=document.getElementById('gr-now');const station=(navigator.mediaSession?.metadata?.title||n?.textContent||'GRID RADIO').trim();const msg=JSON.stringify({station,playing:!a.paused&&!a.ended});if(msg!==window.gridWidgetLast){window.gridWidgetLast=msg;gridWidget.postMessage(msg)}};window.gridWidgetTimer=setInterval(sync,1500);sync()}",null);
                 v.evaluateJavascript("if(!window.gridApkLogin){window.gridApkLogin=true;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&/google/i.test(b.textContent)&&/sign in|войти|anmelden|piesl/i.test(b.textContent)){e.preventDefault();e.stopImmediatePropagation();location.hash='apk-login';}},true);}",null);
             }
             @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload) {
@@ -159,6 +162,8 @@ public class MainActivity extends Activity {
         });
         new Thread(this::cleanOldPdfCache).start();
         installPdfBridge();
+        widgetActivity=new java.lang.ref.WeakReference<>(this);
+        if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.addWebMessageListener(web,"gridWidget",Collections.singleton("https://pinokio732-hue.github.io"),(view,message,origin,main,reply)->{if(!main||!trusted(view.getUrl()))return;try{JSONObject o=new JSONObject(message.getData());GridRadioWidget.refresh(this,o.optString("station","GRID RADIO"),o.optBoolean("playing"));}catch(Exception ignored){}});
         if(state!=null){String path=state.getString("gridPendingPdf");if(path!=null)pendingSave=new File(path);}
         if(state==null)startNetworkLoad();else if(web.restoreState(state)==null)startNetworkLoad();
     }
@@ -291,6 +296,6 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==11&&geo!=null){geo.invoke(geoOrigin,checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED,false);geo=null;}if(r==12&&pending!=null){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();pending=null;}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);if(pendingSave!=null)b.putString("gridPendingPdf",pendingSave.getAbsolutePath());}
-    @Override protected void onDestroy(){networkHandler.removeCallbacks(retryTask);abortPdf();super.onDestroy();}
+    @Override protected void onDestroy(){networkHandler.removeCallbacks(retryTask);if(widgetActivity.get()==this){widgetActivity.clear();GridRadioWidget.refresh(this,"GRID RADIO",false);}abortPdf();super.onDestroy();}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }
