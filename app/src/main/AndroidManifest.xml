@@ -36,17 +36,5 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/grid_radio_widget"/>
         </receiver>
-        <activity android:name=".GridLocalRadioActivity" android:exported="true" android:label="GRID Wi-Fi Radio" android:launchMode="singleTop" android:theme="@android:style/Theme.Material.NoActionBar">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="gridlocalradio" android:host="open" />
-            </intent-filter>
-        </activity>
     </application>
 </manifest>
