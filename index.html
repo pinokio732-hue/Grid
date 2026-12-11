@@ -2132,5 +2132,10 @@ body #screen .grid-task-card .grid-task-time{grid-column:2;font-size:clamp(9px,2
 .grid-gravity-overlay .grid-gravity-body .grid-menu-label{flex:0 1 auto!important;min-height:0!important;width:100%!important;overflow-wrap:anywhere!important;text-shadow:0 1px 3px #000}
 .grid-gravity-overlay .grid-gravity-body[data-tile-id="nc"]{background:linear-gradient(150deg,#713b40,#251c2b)!important;border-color:#ff8b79!important;box-shadow:inset 0 0 8px #ff695966,0 4px 8px #0009!important}
 </style>
+<style id="grid-gravity-orbit">
+body.grid-dashboard #screen .grid-gravity-stage>.grid-gravity-toggle::after{content:'';position:absolute;inset:-3px;border-radius:inherit;padding:3px;background:conic-gradient(from var(--grid-orbit-angle),transparent 0deg,transparent 245deg,#007da8 285deg,#00d9ff 325deg,#eaffff 350deg,transparent 360deg);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;animation:gridOrbit 3s linear infinite;z-index:3;filter:drop-shadow(0 0 4px #00d9ff)}
+@media(prefers-reduced-motion:reduce){body.grid-dashboard #screen .grid-gravity-stage>.grid-gravity-toggle::after{animation:none}}
+body:has(#grid-live-toggle[aria-pressed=false]) #screen .grid-gravity-stage>.grid-gravity-toggle::after{animation:none;opacity:0}
+</style>
 </body>
 </html>
