@@ -169,10 +169,11 @@ public class MainActivity extends Activity {
                 if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED){cb.invoke(origin,true,false);return;}
                 geo=cb;geoOrigin=origin;requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION},11);
             }
+            @Override public void onPermissionRequestCanceled(PermissionRequest r){if(pending==r)pending=null;}
             @Override public void onPermissionRequest(PermissionRequest r){
-                if(!"https://pinokio732-hue.github.io".equals(r.getOrigin().toString())&&!"https://pinokio732-hue.github.io/".equals(r.getOrigin().toString())){r.deny();return;}
+                if(!trustedGeoOrigin(r.getOrigin().toString()) || !trusted(web.getUrl())){r.deny();return;}
                 if(!java.util.Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)){r.deny();return;}
-                if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else{pending=r;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},12);}
+                if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});}else{if(pending!=null)pending.deny();pending=r;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},12);}
             }
         });
         new Thread(this::cleanOldPdfCache).start();
