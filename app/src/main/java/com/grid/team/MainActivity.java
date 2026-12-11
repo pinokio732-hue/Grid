@@ -84,6 +84,21 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
     private WebView web;
+    private boolean radioVisible;
+    @Override protected void onResume(){super.onResume();radioVisible=true;}
+    @Override protected void onPause(){radioVisible=false;super.onPause();}
+    static void voiceCommand(String command){MainActivity a=widgetActivity.get();if(a!=null&&!a.isDestroyed()&&a.trusted(a.web.getUrl()))a.web.evaluateJavascript("window.gridVoiceCommand?.("+JSONObject.quote(command)+")",null);}
+    private void installVoiceBridge(){
+        if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+        WebViewCompat.addWebMessageListener(web,"gridVoiceNative",Collections.singleton("https://pinokio732-hue.github.io"),(v,msg,origin,main,reply)->{
+            if(!main||!trusted(v.getUrl()))return;
+            String command=msg.getData();
+            if("stop".equals(command)){stopService(new Intent(this,GridVoiceService.class));return;}
+            if("start".equals(command)&&radioVisible&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){
+                try{startForegroundService(new Intent(this,GridVoiceService.class));if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},45);}catch(Exception e){Toast.makeText(this,"Radio background unavailable",Toast.LENGTH_LONG).show();}
+            }
+        });
+    }
     private ValueCallback<Uri[]> chooser;
     private PermissionRequest pending;
     private GeolocationPermissions.Callback geo;
@@ -162,6 +177,7 @@ public class MainActivity extends Activity {
         });
         new Thread(this::cleanOldPdfCache).start();
         installPdfBridge();
+        installVoiceBridge();
         widgetActivity=new java.lang.ref.WeakReference<>(this);
         if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.addWebMessageListener(web,"gridWidget",Collections.singleton("https://pinokio732-hue.github.io"),(view,message,origin,main,reply)->{if(!main||!trusted(view.getUrl()))return;try{JSONObject o=new JSONObject(message.getData());GridRadioWidget.refresh(this,o.optString("station","GRID RADIO"),o.optBoolean("playing"));}catch(Exception ignored){}});
         if(state!=null){String path=state.getString("gridPendingPdf");if(path!=null)pendingSave=new File(path);}
@@ -296,6 +312,6 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==11&&geo!=null){geo.invoke(geoOrigin,checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED,false);geo=null;}if(r==12&&pending!=null){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();pending=null;}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);if(pendingSave!=null)b.putString("gridPendingPdf",pendingSave.getAbsolutePath());}
-    @Override protected void onDestroy(){networkHandler.removeCallbacks(retryTask);if(widgetActivity.get()==this){widgetActivity.clear();GridRadioWidget.refresh(this,"GRID RADIO",false);}abortPdf();super.onDestroy();}
+    @Override protected void onDestroy(){stopService(new Intent(this,GridVoiceService.class));networkHandler.removeCallbacks(retryTask);if(widgetActivity.get()==this){widgetActivity.clear();GridRadioWidget.refresh(this,"GRID RADIO",false);}abortPdf();super.onDestroy();}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }
