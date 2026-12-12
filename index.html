@@ -2166,5 +2166,12 @@ body.grid-dashboard.grid-main-page #grid-compact-middle{z-index:5!important;}
 </style><style id="grid-short-panel-lift">
 body.grid-dashboard.grid-main-page #grid-compact-middle,
 body.grid-dashboard.grid-main-page #grid-home-head{top:-4px!important;}
+</style><style id="grid-valley-mist">
+body.grid-dashboard.grid-main-page .grid-hero-weather::before,
+body.grid-dashboard.grid-main-page .grid-hero-weather::after{content:"";position:absolute;pointer-events:none;left:-18%;width:115%;height:24%;top:58%;background:radial-gradient(ellipse at 18% 55%,rgba(190,224,240,.25),transparent 28%),radial-gradient(ellipse at 46% 65%,rgba(170,211,233,.20),transparent 30%),radial-gradient(ellipse at 78% 35%,rgba(194,225,240,.22),transparent 25%);filter:blur(8px);animation:gridValleyMist 32s ease-in-out infinite alternate;opacity:.65;z-index:0;}
+body.grid-dashboard.grid-main-page .grid-hero-weather::after{top:73%;height:19%;left:-24%;animation-duration:49s;animation-delay:-17s;opacity:.48;}
+@keyframes gridValleyMist{from{transform:translateX(-5%)}to{transform:translateX(19%)}}
+body:has(#grid-live-toggle[aria-pressed=false]) .grid-hero-weather::before,body:has(#grid-live-toggle[aria-pressed=false]) .grid-hero-weather::after{display:none!important;}
+@media(prefers-reduced-motion:reduce){.grid-hero-weather::before,.grid-hero-weather::after{animation:none!important;}}
 </style></body>
 </html>
