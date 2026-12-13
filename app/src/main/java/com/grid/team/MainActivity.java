@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
             && (u.getPort() == -1 || u.getPort() == 443);
     }
     private static java.lang.ref.WeakReference<MainActivity> widgetActivity = new java.lang.ref.WeakReference<>(null);
-    static boolean widgetCommand(String cmd){MainActivity a=widgetActivity.get();if(a==null||a.isFinishing()||a.isDestroyed()||!a.trusted(a.web.getUrl())||!("play".equals(cmd)||"prev".equals(cmd)||"next".equals(cmd)))return false;a.web.evaluateJavascript("document.getElementById('gr-"+cmd+"')?.click()",null);return true;}
+    static boolean widgetCommand(String cmd){MainActivity a=widgetActivity.get();if(a==null||a.isFinishing()||a.isDestroyed()||!a.trusted(a.web.getUrl())||!("play".equals(cmd)||"prev".equals(cmd)||"next".equals(cmd)))return false;a.web.evaluateJavascript("window.gridAudioCommand?window.gridAudioCommand("+JSONObject.quote(cmd)+"):document.getElementById('gr-"+cmd+"')?.click()",null);return true;}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
@@ -131,6 +131,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         GeolocationPermissions.getInstance().clearAll();
         web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){return musicResponse(r);}
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (!r.isForMainFrame()) return false;
                 if (trusted(r.getUrl().toString())) {
@@ -152,7 +153,7 @@ public class MainActivity extends Activity {
                 networkPanel.setVisibility(android.view.View.GONE);
                 v.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
                 networkAttempt = 0;
-                v.evaluateJavascript("if(!window.gridWidgetTimer){const sync=()=>{const a=document.getElementById('gr-audio');if(!a||!window.gridWidget)return;const n=document.getElementById('gr-now');const station=(navigator.mediaSession?.metadata?.title||n?.textContent||'GRID RADIO').trim();const msg=JSON.stringify({station,playing:!a.paused&&!a.ended});if(msg!==window.gridWidgetLast){window.gridWidgetLast=msg;gridWidget.postMessage(msg)}};window.gridWidgetTimer=setInterval(sync,1500);sync()}",null);
+                v.evaluateJavascript("if(!window.gridWidgetTimer){const sync=()=>{const a=document.getElementById('gr-audio');if(!a||!window.gridWidget)return;const n=document.getElementById('gr-now');const station=(navigator.mediaSession?.metadata?.title||n?.textContent||'GRID RADIO').trim();const msg=JSON.stringify(window.gridAudioState?window.gridAudioState():{station,playing:!a.paused&&!a.ended});if(msg!==window.gridWidgetLast){window.gridWidgetLast=msg;gridWidget.postMessage(msg)}};window.gridWidgetTimer=setInterval(sync,1500);sync()}",null);
                 v.evaluateJavascript("if(!window.gridApkLogin){window.gridApkLogin=true;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&/google/i.test(b.textContent)&&/sign in|войти|anmelden|piesl/i.test(b.textContent)){e.preventDefault();e.stopImmediatePropagation();location.hash='apk-login';}},true);}",null);
             }
             @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload) {
@@ -179,10 +180,39 @@ public class MainActivity extends Activity {
         new Thread(this::cleanOldPdfCache).start();
         installPdfBridge();
         installVoiceBridge();
+        installMusicBridge();
         widgetActivity=new java.lang.ref.WeakReference<>(this);
         if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.addWebMessageListener(web,"gridWidget",Collections.singleton("https://pinokio732-hue.github.io"),(view,message,origin,main,reply)->{if(!main||!trusted(view.getUrl()))return;try{JSONObject o=new JSONObject(message.getData());GridRadioWidget.refresh(this,o.optString("station","GRID RADIO"),o.optBoolean("playing"));}catch(Exception ignored){}});
         if(state!=null){String path=state.getString("gridPendingPdf");if(path!=null)pendingSave=new File(path);}
         if(state==null)startNetworkLoad();else if(web.restoreState(state)==null)startNetworkLoad();
+    }
+
+    private final java.util.concurrent.ConcurrentHashMap<String,Uri> musicFiles=new java.util.concurrent.ConcurrentHashMap<>();
+    private void installMusicBridge(){
+        if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+        WebViewCompat.addWebMessageListener(web,"gridMusicNative",Collections.singleton("https://pinokio732-hue.github.io"),(v,m,o,main,reply)->{
+            if(!main||!trusted(v.getUrl()))return;
+            if("choose".equals(m.getData())){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,71);}
+            else if("list".equals(m.getData()))scanMusic();
+        });
+    }
+    private void scanMusic(){String saved=getPreferences(0).getString("musicTree",null);if(saved==null)return;new Thread(()->{try{
+        Uri tree=Uri.parse(saved);String root=android.provider.DocumentsContract.getTreeDocumentId(tree);org.json.JSONArray rows=new org.json.JSONArray();walkMusic(tree,root,rows,0);String name=root.substring(root.lastIndexOf('/')+1);runOnUiThread(()->{if(!isDestroyed()&&trusted(web.getUrl()))web.evaluateJavascript("window.gridMusicLibrary?.("+rows.toString()+","+JSONObject.quote(name)+")",null);});
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Choose music folder again",Toast.LENGTH_SHORT).show());}}).start();}
+    private void walkMusic(Uri tree,String parent,org.json.JSONArray rows,int depth)throws Exception{
+        if(depth>32||rows.length()>=10000)return;Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,parent);
+        try(android.database.Cursor c=getContentResolver().query(children,new String[]{"document_id","_display_name","mime_type"},null,null,null)){
+            if(c==null)return;while(c.moveToNext()&&rows.length()<10000){String id=c.getString(0),name=c.getString(1),mime=c.getString(2);if("vnd.android.document/directory".equals(mime)){walkMusic(tree,id,rows,depth+1);continue;}if(name==null||!name.toLowerCase(java.util.Locale.ROOT).endsWith(".mp3"))continue;
+                String key=UUID.nameUUIDFromBytes((tree.toString()+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();musicFiles.put(key,android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,id));JSONObject row=new JSONObject();row.put("key",key);row.put("name",name);row.put("url","https://pinokio732-hue.github.io/Grid/__local_music/"+key);rows.put(row);
+            }
+        }
+    }
+    private WebResourceResponse musicResponse(WebResourceRequest r){Uri u=r.getUrl();String path=u.getPath();if(!trusted(u.toString())||path==null||!path.startsWith("/Grid/__local_music/"))return null;
+        Uri file=musicFiles.get(u.getLastPathSegment());if(file==null)return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+        try{android.content.res.AssetFileDescriptor fd=getContentResolver().openAssetFileDescriptor(file,"r");if(fd==null)throw new IOException();long size=fd.getLength();InputStream in=fd.createInputStream();java.util.Map<String,String> headers=new java.util.HashMap<>();headers.put("Cache-Control","no-store");headers.put("Accept-Ranges","bytes");String range=null;for(java.util.Map.Entry<String,String> e:r.getRequestHeaders().entrySet())if(e.getKey().equalsIgnoreCase("Range"))range=e.getValue();
+            if(size>=0&&range!=null&&range.matches("bytes=[0-9]+-[0-9]*")){String[] parts=range.substring(6).split("-",-1);long from=Long.parseLong(parts[0]),to=parts[1].isEmpty()?size-1:Math.min(size-1,Long.parseLong(parts[1]));if(from>to){in.close();headers.put("Content-Range","bytes */"+size);return new WebResourceResponse("audio/mpeg",null,416,"Range Not Satisfiable",headers,new ByteArrayInputStream(new byte[0]));}long skip=from;while(skip>0){long n=in.skip(skip);if(n<=0){in.close();throw new IOException();}skip-=n;}final long length=to-from+1;headers.put("Content-Range","bytes "+from+"-"+to+"/"+size);headers.put("Content-Length",Long.toString(length));InputStream bounded=new FilterInputStream(in){long left=length;public int read()throws IOException{if(left<=0)return -1;int n=super.read();if(n>=0)left--;return n;}public int read(byte[] b,int off,int len)throws IOException{if(left<=0)return -1;int n=super.read(b,off,(int)Math.min(left,len));if(n>0)left-=n;return n;}};return new WebResourceResponse("audio/mpeg",null,206,"Partial Content",headers,bounded);}
+            if(size>=0)headers.put("Content-Length",Long.toString(size));return new WebResourceResponse("audio/mpeg",null,200,"OK",headers,in);
+        }catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
     }
     private void cleanOldPdfCache(){
         File base=new File(getCacheDir(),"grid-pdf");
@@ -303,6 +333,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int r,int c,Intent d){
         super.onActivityResult(r,c,d);
+        if(r==71){if(c==RESULT_OK&&d!=null&&d.getData()!=null){try{Uri u=d.getData();getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);getPreferences(0).edit().putString("musicTree",u.toString()).apply();scanMusic();}catch(Exception e){Toast.makeText(this,"Music folder: "+e.getMessage(),Toast.LENGTH_LONG).show();}}return;}
         if(r==SAVE_PDF){savePdfResult(c,d);return;}
         if(r==10&&chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));chooser=null;}
         if(r==13){try{
