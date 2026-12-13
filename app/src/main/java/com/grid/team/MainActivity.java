@@ -118,10 +118,35 @@ public class MainActivity extends Activity {
         return "https".equals(u.getScheme()) && "pinokio732-hue.github.io".equals(u.getHost())
             && (u.getPort() == -1 || u.getPort() == 443);
     }
+    private android.media.session.MediaSession mediaSession;
+    private boolean mediaPlaying;
+    private void initMedia(){
+        mediaSession=new android.media.session.MediaSession(this,"GRID Audio");
+        mediaSession.setSessionActivity(android.app.PendingIntent.getActivity(this,8217,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),android.app.PendingIntent.FLAG_IMMUTABLE|android.app.PendingIntent.FLAG_UPDATE_CURRENT));
+        mediaSession.setCallback(new android.media.session.MediaSession.Callback(){
+            @Override public void onPlay(){if(!mediaPlaying)widgetCommand("play");}
+            @Override public void onPause(){if(mediaPlaying)widgetCommand("play");}
+            @Override public void onSkipToNext(){widgetCommand("next");}
+            @Override public void onSkipToPrevious(){widgetCommand("prev");}
+        });
+        getSystemService(android.app.NotificationManager.class).createNotificationChannel(new android.app.NotificationChannel("grid_audio","GRID Audio",android.app.NotificationManager.IMPORTANCE_LOW));
+    }
+    private void syncMedia(JSONObject o){
+        if(mediaSession==null)return;
+        mediaPlaying=o.optBoolean("playing");
+        if(!mediaPlaying&&!mediaSession.isActive())return;
+        String title=o.optString("station","GRID Audio");
+        mediaSession.setMetadata(new android.media.MediaMetadata.Builder().putString(android.media.MediaMetadata.METADATA_KEY_TITLE,title).putString(android.media.MediaMetadata.METADATA_KEY_ARTIST,"GRID Audio").build());
+        mediaSession.setPlaybackState(new android.media.session.PlaybackState.Builder().setActions(android.media.session.PlaybackState.ACTION_PLAY|android.media.session.PlaybackState.ACTION_PAUSE|android.media.session.PlaybackState.ACTION_PLAY_PAUSE|android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT|android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS).setState(mediaPlaying?android.media.session.PlaybackState.STATE_PLAYING:android.media.session.PlaybackState.STATE_PAUSED,android.media.session.PlaybackState.PLAYBACK_POSITION_UNKNOWN,mediaPlaying?1f:0f).build());
+        mediaSession.setActive(true);
+        android.app.Notification n=new android.app.Notification.Builder(this,"grid_audio").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText("GRID Audio").setContentIntent(mediaSession.getController().getSessionActivity()).setVisibility(android.app.Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(mediaPlaying).setStyle(new android.app.Notification.MediaStyle().setMediaSession(mediaSession.getSessionToken())).build();
+        getSystemService(android.app.NotificationManager.class).notify(8217,n);
+    }
     private static java.lang.ref.WeakReference<MainActivity> widgetActivity = new java.lang.ref.WeakReference<>(null);
     static boolean widgetCommand(String cmd){MainActivity a=widgetActivity.get();if(a==null||a.isFinishing()||a.isDestroyed()||!a.trusted(a.web.getUrl())||!("play".equals(cmd)||"prev".equals(cmd)||"next".equals(cmd)))return false;a.web.evaluateJavascript("window.gridAudioCommand?window.gridAudioCommand("+JSONObject.quote(cmd)+"):document.getElementById('gr-"+cmd+"')?.click()",null);return true;}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        initMedia();
         web = new WebView(this);
         createNetworkPanel();
         WebSettings s = web.getSettings();
@@ -182,7 +207,7 @@ public class MainActivity extends Activity {
         installVoiceBridge();
         installMusicBridge();
         widgetActivity=new java.lang.ref.WeakReference<>(this);
-        if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.addWebMessageListener(web,"gridWidget",Collections.singleton("https://pinokio732-hue.github.io"),(view,message,origin,main,reply)->{if(!main||!trusted(view.getUrl()))return;try{JSONObject o=new JSONObject(message.getData());GridRadioWidget.refresh(this,o.optString("station","GRID RADIO"),o.optBoolean("playing"));}catch(Exception ignored){}});
+        if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.addWebMessageListener(web,"gridWidget",Collections.singleton("https://pinokio732-hue.github.io"),(view,message,origin,main,reply)->{if(!main||!trusted(view.getUrl()))return;try{JSONObject o=new JSONObject(message.getData());GridRadioWidget.refresh(this,o.optString("station","GRID RADIO"),o.optBoolean("playing"));syncMedia(o);}catch(Exception ignored){}});
         if(state!=null){String path=state.getString("gridPendingPdf");if(path!=null)pendingSave=new File(path);}
         if(state==null)startNetworkLoad();else if(web.restoreState(state)==null)startNetworkLoad();
     }
@@ -344,6 +369,6 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==11&&geo!=null){geo.invoke(geoOrigin,checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED,false);geo=null;}if(r==12&&pending!=null){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();pending=null;}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);if(pendingSave!=null)b.putString("gridPendingPdf",pendingSave.getAbsolutePath());}
-    @Override protected void onDestroy(){stopService(new Intent(this,GridVoiceService.class));networkHandler.removeCallbacks(retryTask);if(widgetActivity.get()==this){widgetActivity.clear();GridRadioWidget.refresh(this,"GRID RADIO",false);}abortPdf();super.onDestroy();}
+    @Override protected void onDestroy(){stopService(new Intent(this,GridVoiceService.class));networkHandler.removeCallbacks(retryTask);if(widgetActivity.get()==this){widgetActivity.clear();GridRadioWidget.refresh(this,"GRID RADIO",false);}abortPdf();if(mediaSession!=null){mediaSession.release();mediaSession=null;}getSystemService(android.app.NotificationManager.class).cancel(8217);super.onDestroy();}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }
