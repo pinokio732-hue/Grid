@@ -207,14 +207,35 @@ public class MainActivity extends Activity {
             else if("list".equals(m.getData()))scanMusic();
         });
     }
+    private final java.util.concurrent.ConcurrentHashMap<String,String> musicTypes=new java.util.concurrent.ConcurrentHashMap<>();
+    private static String musicType(String name){
+        if(name==null)return null; int dot=name.lastIndexOf('.'); if(dot<0)return null;
+        switch(name.substring(dot+1).toLowerCase(java.util.Locale.ROOT)){
+            case "mp3": return "audio/mpeg";
+            case "flac": return "audio/flac";
+            case "wav": return "audio/wav";
+            case "aac": return "audio/aac";
+            case "m4a": return "audio/mp4";
+            case "m4b": return "audio/mp4";
+            case "ogg": return "audio/ogg";
+            case "oga": return "audio/ogg";
+            case "opus": return "audio/ogg";
+            case "alac": return "audio/mp4";
+            case "aif": return "audio/aiff";
+            case "aiff": return "audio/aiff";
+            case "amr": return "audio/amr";
+            case "3ga": return "audio/3gpp";
+            default: return null;
+        }
+    }
     private void scanMusic(){String saved=getPreferences(0).getString("musicTree",null);if(saved==null)return;new Thread(()->{try{
         Uri tree=Uri.parse(saved);String root=android.provider.DocumentsContract.getTreeDocumentId(tree);org.json.JSONArray rows=new org.json.JSONArray();walkMusic(tree,root,rows,0);String name=root.substring(root.lastIndexOf('/')+1);runOnUiThread(()->{if(!isDestroyed()&&trusted(web.getUrl()))web.evaluateJavascript("window.gridMusicLibrary?.("+rows.toString()+","+JSONObject.quote(name)+")",null);});
         }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Choose music folder again",Toast.LENGTH_SHORT).show());}}).start();}
     private void walkMusic(Uri tree,String parent,org.json.JSONArray rows,int depth)throws Exception{
         if(depth>32||rows.length()>=10000)return;Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,parent);
         try(android.database.Cursor c=getContentResolver().query(children,new String[]{"document_id","_display_name","mime_type"},null,null,null)){
-            if(c==null)return;while(c.moveToNext()&&rows.length()<10000){String id=c.getString(0),name=c.getString(1),mime=c.getString(2);if("vnd.android.document/directory".equals(mime)){walkMusic(tree,id,rows,depth+1);continue;}if(name==null||!name.toLowerCase(java.util.Locale.ROOT).endsWith(".mp3"))continue;
-                String key=UUID.nameUUIDFromBytes((tree.toString()+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();musicFiles.put(key,android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,id));JSONObject row=new JSONObject();row.put("key",key);row.put("name",name);row.put("url","https://pinokio732-hue.github.io/Grid/__local_music/"+key);android.media.MediaMetadataRetriever mm=new android.media.MediaMetadataRetriever();try {
+            if(c==null)return;while(c.moveToNext()&&rows.length()<10000){String id=c.getString(0),name=c.getString(1),mime=c.getString(2);if("vnd.android.document/directory".equals(mime)){walkMusic(tree,id,rows,depth+1);continue;}String audioType=musicType(name);if(audioType==null)continue;
+                String key=UUID.nameUUIDFromBytes((tree.toString()+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();musicFiles.put(key,android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,id));musicTypes.put(key,audioType);JSONObject row=new JSONObject();row.put("format",name.substring(name.lastIndexOf('.')+1).toUpperCase(java.util.Locale.ROOT));row.put("key",key);row.put("name",name);row.put("url","https://pinokio732-hue.github.io/Grid/__local_music/"+key);android.media.MediaMetadataRetriever mm=new android.media.MediaMetadataRetriever();try {
                     mm.setDataSource(this,musicFiles.get(key));
                     String[] fields={"title","artist","album","genre","year","bitrate"};
                     int[] codes={android.media.MediaMetadataRetriever.METADATA_KEY_TITLE,android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST,android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM,android.media.MediaMetadataRetriever.METADATA_KEY_GENRE,android.media.MediaMetadataRetriever.METADATA_KEY_YEAR,android.media.MediaMetadataRetriever.METADATA_KEY_BITRATE};
@@ -225,6 +246,7 @@ public class MainActivity extends Activity {
     }
     private WebResourceResponse musicResponse(WebResourceRequest r){Uri u=r.getUrl();String path=u.getPath();if(!trusted(u.toString())||path==null||!path.startsWith("/Grid/__local_music/"))return null;
         Uri file=musicFiles.get(u.getLastPathSegment());if(file==null)return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+        String audioType=musicTypes.get(u.getLastPathSegment());if(audioType==null)audioType="audio/mpeg";
         InputStream in=null;
         try {
             android.content.res.AssetFileDescriptor fd=getContentResolver().openAssetFileDescriptor(file,"r");
@@ -246,7 +268,7 @@ public class MainActivity extends Activity {
                     if(first.isEmpty()){long suffix=Long.parseLong(last);valid=suffix>0;from=Math.max(0,size-suffix);}
                     else {from=Long.parseLong(first);if(!last.isEmpty())to=Math.min(to,Long.parseLong(last));}
                 }catch(NumberFormatException e){valid=false;}}
-                if(!valid||from>to||from>=size){in.close();headers.put("Content-Range","bytes */"+size);return new WebResourceResponse("audio/mpeg",null,416,"Range Not Satisfiable",headers,new ByteArrayInputStream(new byte[0]));}
+                if(!valid||from>to||from>=size){in.close();headers.put("Content-Range","bytes */"+size);return new WebResourceResponse(audioType,null,416,"Range Not Satisfiable",headers,new ByteArrayInputStream(new byte[0]));}
                 long remaining=from;
                 while(remaining>0){long n=in.skip(remaining);if(n==0){if(in.read()==-1)throw new java.io.EOFException("Music seek");n=1;}remaining-=n;}
                 headers.put("Content-Range","bytes "+from+"-"+to+"/"+size);
@@ -263,7 +285,7 @@ public class MainActivity extends Activity {
                 @Override public synchronized void mark(int n){}
                 @Override public synchronized void reset()throws IOException{throw new IOException("mark unsupported");}
             };
-            return new WebResourceResponse("audio/mpeg",null,partial?206:200,partial?"Partial Content":"OK",headers,bounded);
+            return new WebResourceResponse(audioType,null,partial?206:200,partial?"Partial Content":"OK",headers,bounded);
         }catch(Exception e){if(in!=null)try{in.close();}catch(IOException ignored){}android.util.Log.w("GridMusic","Local audio read failed",e);return new WebResourceResponse("text/plain","UTF-8",500,"Audio Read Error",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
     }
     private void cleanOldPdfCache(){
