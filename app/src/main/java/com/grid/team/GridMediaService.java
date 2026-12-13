@@ -19,6 +19,7 @@ public class GridMediaService extends Service {
         c.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         getSystemService(NotificationManager.class).createNotificationChannel(c);
         session=new MediaSession(this,"GRID Audio");
+        session.setPlaybackToLocal(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build());
         session.setSessionActivity(PendingIntent.getActivity(this,ID,new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
         session.setCallback(new MediaSession.Callback(){
             @Override public void onPlay(){if(!playing)command("play");}

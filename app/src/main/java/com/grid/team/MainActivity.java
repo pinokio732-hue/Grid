@@ -132,6 +132,7 @@ public class MainActivity extends Activity {
     static void mediaSeek(long ms){MainActivity a=widgetActivity.get();if(a==null)return;a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed()&&a.trusted(a.web.getUrl()))a.web.evaluateJavascript("window.gridAudioSeek?.("+Math.max(0,ms)+")",null);});}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         initMedia();
         web = new WebView(this);
         createNetworkPanel();
@@ -192,12 +193,28 @@ public class MainActivity extends Activity {
         installPdfBridge();
         installVoiceBridge();
         installMusicBridge();
+        installSystemVolumeBridge();
         widgetActivity=new java.lang.ref.WeakReference<>(this);
         if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.addWebMessageListener(web,"gridWidget",Collections.singleton("https://pinokio732-hue.github.io"),(view,message,origin,main,reply)->{if(!main||!trusted(view.getUrl()))return;try{JSONObject o=new JSONObject(message.getData());GridRadioWidget.refresh(this,o.optString("station","GRID RADIO"),o.optBoolean("playing"));syncMedia(o);}catch(Exception ignored){}});
         if(state!=null){String path=state.getString("gridPendingPdf");if(path!=null)pendingSave=new File(path);}
         if(state==null)startNetworkLoad();else if(web.restoreState(state)==null)startNetworkLoad();
     }
 
+    // GRID V21.3: read the real Android media volume without intercepting hardware keys.
+    private void installSystemVolumeBridge(){
+        if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+        WebViewCompat.addWebMessageListener(web,"gridSystemVolume",Collections.singleton("https://pinokio732-hue.github.io"),(v,msg,origin,main,reply)->{
+            if(!main||!trusted(v.getUrl())||!"get".equals(msg.getData()))return;
+            try{
+                android.media.AudioManager audio=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+                if(audio==null)return;
+                int stream=android.media.AudioManager.STREAM_MUSIC;
+                int max=audio.getStreamMaxVolume(stream);
+                double volume=audio.isStreamMute(stream)?0.0:((double)audio.getStreamVolume(stream)/Math.max(1,max));
+                reply.postMessage(new JSONObject().put("volume",Math.max(0.0,Math.min(1.0,volume))).toString());
+            }catch(Exception ignored){}
+        });
+    }
     private final java.util.concurrent.ConcurrentHashMap<String,Uri> musicFiles=new java.util.concurrent.ConcurrentHashMap<>();
     private void installMusicBridge(){
         if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
