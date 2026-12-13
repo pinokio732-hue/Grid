@@ -123,12 +123,13 @@ public class MainActivity extends Activity {
     private void syncMedia(JSONObject o){
         boolean playing=o.optBoolean("playing");
         if(!playing&&!mediaStarted)return;
-        Intent i=new Intent(this,GridMediaService.class).setAction("sync").putExtra("playing",playing).putExtra("title",o.optString("station","GRID Audio"));
+        Intent i=new Intent(this,GridMediaService.class).setAction("sync").putExtra("playing",playing).putExtra("title",o.optString("station","GRID Audio")).putExtra("position",o.optLong("position",-1)).putExtra("duration",o.optLong("duration",0));
         try { if(playing)startForegroundService(i);else startService(i);mediaStarted=true; }
         catch(Exception e){android.util.Log.e("GRID_MEDIA","Cannot start media service",e);}
     }
     private static java.lang.ref.WeakReference<MainActivity> widgetActivity = new java.lang.ref.WeakReference<>(null);
     static boolean widgetCommand(String cmd){MainActivity a=widgetActivity.get();if(a==null||a.isFinishing()||a.isDestroyed()||!a.trusted(a.web.getUrl())||!("play".equals(cmd)||"prev".equals(cmd)||"next".equals(cmd)))return false;a.web.evaluateJavascript("window.gridAudioCommand?window.gridAudioCommand("+JSONObject.quote(cmd)+"):document.getElementById('gr-"+cmd+"')?.click()",null);return true;}
+    static void mediaSeek(long ms){MainActivity a=widgetActivity.get();if(a==null)return;a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed()&&a.trusted(a.web.getUrl()))a.web.evaluateJavascript("window.gridAudioSeek?.("+Math.max(0,ms)+")",null);});}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         initMedia();

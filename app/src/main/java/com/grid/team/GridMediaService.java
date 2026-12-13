@@ -23,6 +23,7 @@ public class GridMediaService extends Service {
         session.setCallback(new MediaSession.Callback(){
             @Override public void onPlay(){if(!playing)command("play");}
             @Override public void onPause(){if(playing)command("play");}
+            @Override public void onSeekTo(long pos){MainActivity.mediaSeek(pos);}
             @Override public void onSkipToNext(){command("next");}
             @Override public void onSkipToPrevious(){command("prev");}
         });
@@ -33,8 +34,9 @@ public class GridMediaService extends Service {
         if(i==null){stopSelf();return START_NOT_STICKY;}
         if(!"sync".equals(i.getAction())){command(i.getAction());return START_NOT_STICKY;}
         playing=i.getBooleanExtra("playing",false);title=i.getStringExtra("title");if(title==null||title.trim().isEmpty())title="GRID Audio";
-        session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,title).putString(MediaMetadata.METADATA_KEY_ARTIST,"GRID Audio").build());
-        session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS).setState(playing?PlaybackState.STATE_PLAYING:PlaybackState.STATE_PAUSED,PlaybackState.PLAYBACK_POSITION_UNKNOWN,playing?1f:0f).build());
+        long duration=i.getLongExtra("duration",0),position=i.getLongExtra("position",-1);
+        session.setMetadata(new MediaMetadata.Builder().putLong(MediaMetadata.METADATA_KEY_DURATION,duration>0?duration:-1).putString(MediaMetadata.METADATA_KEY_TITLE,title).putString(MediaMetadata.METADATA_KEY_ARTIST,"GRID Audio").build());
+        session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_PLAY|PlaybackState.ACTION_PAUSE|PlaybackState.ACTION_PLAY_PAUSE|PlaybackState.ACTION_SKIP_TO_NEXT|PlaybackState.ACTION_SKIP_TO_PREVIOUS|(duration>0?PlaybackState.ACTION_SEEK_TO:0)).setState(playing?PlaybackState.STATE_PLAYING:PlaybackState.STATE_PAUSED,duration>0?Math.max(0,Math.min(duration,position)):PlaybackState.PLAYBACK_POSITION_UNKNOWN,playing?1f:0f).build());
         session.setActive(true);
         Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(title).setContentText("GRID Audio").setContentIntent(session.getController().getSessionActivity()).setVisibility(Notification.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(playing).setCategory(Notification.CATEGORY_TRANSPORT)
           .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous,"Previous",action("prev",8218)).build())
