@@ -2301,4 +2301,26 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
 #gr-radio .one-track #gmp-seek::-moz-range-thumb{width:15px;height:15px;border:2px solid #d5faff;border-radius:50%;background:#16748d}
 #gr-radio #gmp>strong,#gr-radio #gmp>#gmp-name,#gr-radio #gmp>label:has(#gmp-vol){display:none!important}
 #gr-radio .one-extra #gmp-ab button{min-width:30px!important;padding:2px 6px!important}
-</style><script id="grid-fullscreen-v207-js">(()=>{const root=document.getElementById('gr-radio'),tabs=document.getElementById('gmp-tabs'),shell=root?.querySelector('.one-shell'),knob=document.getElementById('gr-play');if(!root||!shell||!tabs||!knob)return;root.classList.add('grid-audio-page');shell.prepend(tabs);const title=root.querySelector('.gr-brand-title em');if(title)title.textContent='AUDIO';const close=root.querySelector('.gr-close-mark');if(close)close.textContent='BACK';function sync(){document.documentElement.classList.toggle('grid-audio-open',root.open);document.body.classList.toggle('grid-audio-open',root.open);if(!root.open)root.classList.remove('rotary-lock')}root.addEventListener('toggle',sync);new MutationObserver(()=>root.classList.toggle('rotary-lock',knob.classList.contains('rotary-active'))).observe(knob,{attributes:true,attributeFilter:['class']});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.open){root.open=false;e.preventDefault()}});sync()})();</script></body></html>
+</style><script id="grid-fullscreen-v207-js">(()=>{const root=document.getElementById('gr-radio'),tabs=document.getElementById('gmp-tabs'),shell=root?.querySelector('.one-shell'),knob=document.getElementById('gr-play');if(!root||!shell||!tabs||!knob)return;root.classList.add('grid-audio-page');shell.prepend(tabs);const title=root.querySelector('.gr-brand-title em');if(title)title.textContent='AUDIO';const close=root.querySelector('.gr-close-mark');if(close)close.textContent='BACK';function sync(){document.documentElement.classList.toggle('grid-audio-open',root.open);document.body.classList.toggle('grid-audio-open',root.open);if(!root.open)root.classList.remove('rotary-lock')}root.addEventListener('toggle',sync);new MutationObserver(()=>root.classList.toggle('rotary-lock',knob.classList.contains('rotary-active'))).observe(knob,{attributes:true,attributeFilter:['class']});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.open){root.open=false;e.preventDefault()}});sync()})();</script><style id="grid-compact-v208">
+#gr-radio[open].grid-audio-page{padding:0!important;display:flex!important;flex-direction:column;overflow:hidden!important;background:#071722!important;gap:0!important}
+#gr-radio[open].grid-audio-page>summary{position:absolute!important;top:6px!important;left:6px!important;right:auto!important;width:48px!important;height:32px!important;min-height:0!important;padding:0!important;margin:0!important;display:grid!important;place-items:center;z-index:50!important;border:1px solid #65dcff88!important;border-radius:9px!important;background:#082737dd!important}
+#gr-radio[open]>summary>*:not(.gr-close-mark){display:none!important}
+#gr-radio[open]>summary .gr-close-mark{display:block!important;position:static!important;transform:none!important;font-size:10px!important}
+#gr-radio[open] .one-shell{flex:0 0 auto;position:relative!important;overflow:hidden!important}
+#gr-radio[open] .one-shell #gmp-tabs{position:absolute!important;top:6px;left:58px;right:80px;z-index:40;padding:0!important;gap:4px!important}
+#gr-radio[open] .one-shell #gmp-tabs button{flex:1 1 0;min-width:0!important;height:32px!important;padding:2px!important}
+#gr-radio[open] #gr-fav,#gr-radio[open] .gr-disco-light{top:6px!important;z-index:45!important;width:32px!important;height:32px!important;min-height:32px!important}
+#gr-radio[open] #gr-fav{right:42px!important}#gr-radio[open] .gr-disco-light{right:6px!important}
+#gr-radio[open] .gr-player-copy{padding:46px 0 0!important;gap:3px!important;min-height:0!important}
+#gr-radio[open] .gr-player-copy:before{top:0!important;bottom:0!important}
+#gr-radio[open] .gr-player-copy span{margin-bottom:0!important;padding:2px 5px!important}
+#gr-radio[open] .gr-gravity{height:clamp(85px,21dvh,180px)!important;aspect-ratio:auto!important;min-height:0!important}
+#gr-radio[open] .gr-mechanics{margin:0!important;padding:0!important}
+#gr-radio[open] .one-track{height:28px!important}
+#gr-radio[open] .one-shell:not(.one-music) .one-extra{display:none!important}
+#gr-radio[open] .one-extra{height:30px!important}
+#gr-radio[open] .gr-radio-body,#gr-radio[open] #gmp{flex:1 1 auto;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain;padding:5px 7px!important}
+#gr-radio[open] .gr-options summary{position:static!important;margin:3px 0!important;width:32px!important;height:32px!important}
+@media(max-height:520px){#gr-radio[open] .gr-gravity{height:65px!important}#gr-radio[open] .one-shell #gr-play{width:80px!important;height:80px!important;min-height:80px!important;flex-basis:80px!important}}
+</style>
+</body></html>
