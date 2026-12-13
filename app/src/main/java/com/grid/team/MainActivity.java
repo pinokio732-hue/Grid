@@ -219,10 +219,46 @@ public class MainActivity extends Activity {
     }
     private WebResourceResponse musicResponse(WebResourceRequest r){Uri u=r.getUrl();String path=u.getPath();if(!trusted(u.toString())||path==null||!path.startsWith("/Grid/__local_music/"))return null;
         Uri file=musicFiles.get(u.getLastPathSegment());if(file==null)return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
-        try{android.content.res.AssetFileDescriptor fd=getContentResolver().openAssetFileDescriptor(file,"r");if(fd==null)throw new IOException();long size=fd.getLength();InputStream in=fd.createInputStream();java.util.Map<String,String> headers=new java.util.HashMap<>();headers.put("Cache-Control","no-store");headers.put("Accept-Ranges","bytes");String range=null;for(java.util.Map.Entry<String,String> e:r.getRequestHeaders().entrySet())if(e.getKey().equalsIgnoreCase("Range"))range=e.getValue();
-            if(size>=0&&range!=null&&range.matches("bytes=[0-9]+-[0-9]*")){String[] parts=range.substring(6).split("-",-1);long from=Long.parseLong(parts[0]),to=parts[1].isEmpty()?size-1:Math.min(size-1,Long.parseLong(parts[1]));if(from>to){in.close();headers.put("Content-Range","bytes */"+size);return new WebResourceResponse("audio/mpeg",null,416,"Range Not Satisfiable",headers,new ByteArrayInputStream(new byte[0]));}long skip=from;while(skip>0){long n=in.skip(skip);if(n<=0){in.close();throw new IOException();}skip-=n;}final long length=to-from+1;headers.put("Content-Range","bytes "+from+"-"+to+"/"+size);headers.put("Content-Length",Long.toString(length));InputStream bounded=new FilterInputStream(in){long left=length;public int read()throws IOException{if(left<=0)return -1;int n=super.read();if(n>=0)left--;return n;}public int read(byte[] b,int off,int len)throws IOException{if(left<=0)return -1;int n=super.read(b,off,(int)Math.min(left,len));if(n>0)left-=n;return n;}};return new WebResourceResponse("audio/mpeg",null,206,"Partial Content",headers,bounded);}
-            if(size>=0)headers.put("Content-Length",Long.toString(size));return new WebResourceResponse("audio/mpeg",null,200,"OK",headers,in);
-        }catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
+        InputStream in=null;
+        try {
+            android.content.res.AssetFileDescriptor fd=getContentResolver().openAssetFileDescriptor(file,"r");
+            if(fd==null)throw new IOException("No descriptor");
+            long size=fd.getLength();
+            try { in=fd.createInputStream(); } catch(IOException e){fd.close();throw e;}
+            java.util.Map<String,String> headers=new java.util.HashMap<>();
+            headers.put("Cache-Control","no-store");
+            String range=null;
+            for(java.util.Map.Entry<String,String> e:r.getRequestHeaders().entrySet())if(e.getKey().equalsIgnoreCase("Range"))range=e.getValue();
+            if(size>=0)headers.put("Accept-Ranges","bytes");
+            long from=0,to=size-1;
+            boolean partial=size>=0&&range!=null;
+            if(partial){
+                java.util.regex.Matcher m=java.util.regex.Pattern.compile("bytes=(\\d*)-(\\d*)",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(range.trim());
+                boolean valid=m.matches();
+                if(valid){try{
+                    String first=m.group(1),last=m.group(2);
+                    if(first.isEmpty()){long suffix=Long.parseLong(last);valid=suffix>0;from=Math.max(0,size-suffix);}
+                    else {from=Long.parseLong(first);if(!last.isEmpty())to=Math.min(to,Long.parseLong(last));}
+                }catch(NumberFormatException e){valid=false;}}
+                if(!valid||from>to||from>=size){in.close();headers.put("Content-Range","bytes */"+size);return new WebResourceResponse("audio/mpeg",null,416,"Range Not Satisfiable",headers,new ByteArrayInputStream(new byte[0]));}
+                long remaining=from;
+                while(remaining>0){long n=in.skip(remaining);if(n==0){if(in.read()==-1)throw new java.io.EOFException("Music seek");n=1;}remaining-=n;}
+                headers.put("Content-Range","bytes "+from+"-"+to+"/"+size);
+            }
+            final long length=size<0?-1:to-from+1;
+            if(length>=0)headers.put("Content-Length",Long.toString(length));
+            InputStream bounded=new FilterInputStream(new BufferedInputStream(in,128*1024)){
+                long left=length;
+                @Override public int read()throws IOException{if(left==0)return -1;int n=super.read();if(n>=0&&left>0)left--;return n;}
+                @Override public int read(byte[] b,int off,int len)throws IOException{if(len==0)return 0;if(left==0)return -1;int n=super.read(b,off,left<0?len:(int)Math.min(left,len));if(n>0&&left>0)left-=n;return n;}
+                @Override public long skip(long n)throws IOException{long k=super.skip(left<0?n:Math.min(n,left));if(left>0)left-=k;return k;}
+                @Override public int available()throws IOException{return left<0?super.available():(int)Math.min(left,super.available());}
+                @Override public boolean markSupported(){return false;}
+                @Override public synchronized void mark(int n){}
+                @Override public synchronized void reset()throws IOException{throw new IOException("mark unsupported");}
+            };
+            return new WebResourceResponse("audio/mpeg",null,partial?206:200,partial?"Partial Content":"OK",headers,bounded);
+        }catch(Exception e){if(in!=null)try{in.close();}catch(IOException ignored){}android.util.Log.w("GridMusic","Local audio read failed",e);return new WebResourceResponse("text/plain","UTF-8",500,"Audio Read Error",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));}
     }
     private void cleanOldPdfCache(){
         File base=new File(getCacheDir(),"grid-pdf");
