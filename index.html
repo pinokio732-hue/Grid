@@ -2376,4 +2376,8 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
 #gr-radio[open] .grid-audio-layout>.one-shell{flex:0 0 auto!important}
 #gr-radio[open] .grid-audio-layout>#gmp:not([hidden]),#gr-radio[open] .grid-audio-layout>.gr-radio-body:not([hidden]){flex:1 1 0%!important;height:auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y!important;overscroll-behavior-y:contain!important}
 #gr-radio[open] .grid-audio-layout>#gmp[hidden],#gr-radio[open] .grid-audio-layout>.gr-radio-body[hidden]{display:none!important}
-</style><script id="grid-scroll-v211-js">(()=>{const root=document.getElementById('gr-radio'),shell=root?.querySelector('.one-shell'),radio=root?.querySelector('.gr-radio-body'),music=document.getElementById('gmp');if(!root||!shell||!radio||!music)return;const layout=document.createElement('div');layout.className='grid-audio-layout';root.append(layout);layout.append(shell,radio,music);})();</script></body></html>
+</style><script id="grid-scroll-v211-js">(()=>{const root=document.getElementById('gr-radio'),shell=root?.querySelector('.one-shell'),radio=root?.querySelector('.gr-radio-body'),music=document.getElementById('gmp');if(!root||!shell||!radio||!music)return;const layout=document.createElement('div');layout.className='grid-audio-layout';root.append(layout);layout.append(shell,radio,music);})();</script><style id="grid-glass-v212">
+#gr-radio[open] .one-shell .gr-mechanics{margin-top:calc(-1 * clamp(105px,19dvh,145px))!important}
+#gr-radio[open] .one-shell #gr-play{background:rgba(5,25,39,.43)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+@media(max-height:520px){#gr-radio[open] .one-shell .gr-mechanics{margin-top:-87px!important}}
+</style></body></html>
