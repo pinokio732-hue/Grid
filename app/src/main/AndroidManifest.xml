@@ -21,6 +21,7 @@
     </queries>
     <application android:icon="@drawable/grid_icon" android:label="GRID"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <service android:name=".GridMediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <service android:name=".GridVoiceService" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.gridpdf"
             android:exported="false" android:grantUriPermissions="true">
