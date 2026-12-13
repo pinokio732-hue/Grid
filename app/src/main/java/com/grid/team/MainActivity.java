@@ -81,7 +81,18 @@ public class MainActivity extends Activity {
         networkPanel.addView(retry);
         root.addView(networkPanel,new android.widget.FrameLayout.LayoutParams(-1,-1));
         networkPanel.setVisibility(android.view.View.GONE);
+        // Fit the WebView inside real system bars, including Android 15+ edge-to-edge.
+        root.setBackgroundColor(0xff0a1e29);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            androidx.core.graphics.Insets safe = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            androidx.core.graphics.Insets ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime());
+            view.setPadding(safe.left, safe.top, safe.right, Math.max(safe.bottom, ime.bottom));
+            return androidx.core.view.WindowInsetsCompat.CONSUMED;
+        });
         setContentView(root);
+        androidx.core.view.ViewCompat.requestApplyInsets(root);
     }
     private WebView web;
     private boolean radioVisible;
@@ -133,6 +144,12 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        androidx.core.view.WindowInsetsControllerCompat bars = androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(false);
+        bars.setAppearanceLightNavigationBars(false);
         initMedia();
         web = new WebView(this);
         createNetworkPanel();
@@ -200,18 +217,29 @@ public class MainActivity extends Activity {
         if(state==null)startNetworkLoad();else if(web.restoreState(state)==null)startNetworkLoad();
     }
 
-    // GRID V21.3: read the real Android media volume without intercepting hardware keys.
+    // GRID V21.5: the native media stream is the shared source of truth.
     private void installSystemVolumeBridge(){
         if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
         WebViewCompat.addWebMessageListener(web,"gridSystemVolume",Collections.singleton("https://pinokio732-hue.github.io"),(v,msg,origin,main,reply)->{
-            if(!main||!trusted(v.getUrl())||!"get".equals(msg.getData()))return;
+            if(!main||!trustedGeoOrigin(origin.toString())||!trusted(v.getUrl()))return;
+            String command=msg.getData();
+            if(command==null||(!"get".equals(command)&&!command.startsWith("set:")))return;
             try{
                 android.media.AudioManager audio=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
                 if(audio==null)return;
                 int stream=android.media.AudioManager.STREAM_MUSIC;
                 int max=audio.getStreamMaxVolume(stream);
+                if(command.startsWith("set:")&&!audio.isVolumeFixed()){
+                    double requested=Double.parseDouble(command.substring(4));
+                    if(Double.isNaN(requested)||Double.isInfinite(requested))return;
+                    int target=(int)Math.round(Math.max(0.0,Math.min(1.0,requested))*max);
+                    if(target!=audio.getStreamVolume(stream)|| (target>0&&audio.isStreamMute(stream))){
+                        audio.setStreamVolume(stream,target,0);
+                        if(target>0&&audio.isStreamMute(stream))audio.adjustStreamVolume(stream,android.media.AudioManager.ADJUST_UNMUTE,0);
+                    }
+                }
                 double volume=audio.isStreamMute(stream)?0.0:((double)audio.getStreamVolume(stream)/Math.max(1,max));
-                reply.postMessage(new JSONObject().put("volume",Math.max(0.0,Math.min(1.0,volume))).toString());
+                reply.postMessage(new JSONObject().put("protocol",2).put("volume",Math.max(0.0,Math.min(1.0,volume))).toString());
             }catch(Exception ignored){}
         });
     }
