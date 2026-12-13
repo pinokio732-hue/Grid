@@ -214,7 +214,12 @@ public class MainActivity extends Activity {
         if(depth>32||rows.length()>=10000)return;Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,parent);
         try(android.database.Cursor c=getContentResolver().query(children,new String[]{"document_id","_display_name","mime_type"},null,null,null)){
             if(c==null)return;while(c.moveToNext()&&rows.length()<10000){String id=c.getString(0),name=c.getString(1),mime=c.getString(2);if("vnd.android.document/directory".equals(mime)){walkMusic(tree,id,rows,depth+1);continue;}if(name==null||!name.toLowerCase(java.util.Locale.ROOT).endsWith(".mp3"))continue;
-                String key=UUID.nameUUIDFromBytes((tree.toString()+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();musicFiles.put(key,android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,id));JSONObject row=new JSONObject();row.put("key",key);row.put("name",name);row.put("url","https://pinokio732-hue.github.io/Grid/__local_music/"+key);rows.put(row);
+                String key=UUID.nameUUIDFromBytes((tree.toString()+id).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();musicFiles.put(key,android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,id));JSONObject row=new JSONObject();row.put("key",key);row.put("name",name);row.put("url","https://pinokio732-hue.github.io/Grid/__local_music/"+key);android.media.MediaMetadataRetriever mm=new android.media.MediaMetadataRetriever();try {
+                    mm.setDataSource(this,musicFiles.get(key));
+                    String[] fields={"title","artist","album","genre","year","bitrate"};
+                    int[] codes={android.media.MediaMetadataRetriever.METADATA_KEY_TITLE,android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST,android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM,android.media.MediaMetadataRetriever.METADATA_KEY_GENRE,android.media.MediaMetadataRetriever.METADATA_KEY_YEAR,android.media.MediaMetadataRetriever.METADATA_KEY_BITRATE};
+                    for(int j=0;j<fields.length;j++){String value=mm.extractMetadata(codes[j]);if(value!=null)row.put(fields[j],value);}
+                }catch(Exception e){android.util.Log.w("GridMusic","Metadata unavailable",e);}finally{try{mm.release();}catch(Exception ignored){}}rows.put(row);
             }
         }
     }
