@@ -2380,11 +2380,11 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
 #gr-radio[open] .one-shell .gr-mechanics{margin-top:calc(-1 * clamp(105px,19dvh,145px))!important}
 #gr-radio[open] .one-shell #gr-play{background:rgba(5,25,39,.43)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 @media(max-height:520px){#gr-radio[open] .one-shell .gr-mechanics{margin-top:-87px!important}}
-</style><style id="grid-aqua-v213">
+</style><style id="grid-aqua-v214">
 #gr-radio #gr-play.grid-aqua-ready:after{visibility:hidden!important;animation:none!important}
 #gr-radio #gr-play .grid-aqua-canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;border-radius:50%!important;display:block!important;pointer-events:none!important;z-index:3!important;background:transparent!important;box-shadow:none!important}
 </style>
-<script id="grid-aqua-v213-js">
+<script id="grid-aqua-v214-js">
 (()=>{'use strict';
  const $=id=>document.getElementById(id),root=$('gr-radio'),knob=$('gr-play'),tabs=$('gmp-tabs');
  if(!root||!knob||!tabs||!$('gmp-audio')||!$('gr-audio'))return;
@@ -2393,7 +2393,7 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const music=()=>tabs.children[1].getAttribute('aria-pressed')==='true';
  const clamp=x=>Math.max(0,Math.min(1,x));
- let nativeVolume=1,nativeKnown=false,lastRequest=0,lastTime=0,raf=0,angle=0,phase=0,energy=0,particles=[],hits=[false,false,false];
+ let nativeVolume=1,nativeKnown=false,lastRequest=-Infinity,lastTime=0,raf=0,angle=0,phase=0,energy=0,level=null,particles=[],hits=[false,false,false];
  const rotor=new Image();
  const css=getComputedStyle(knob,'::after').backgroundImage;
  const url=css.match(/url\(["']?(data:image\/svg\+xml;base64,[^"')]+)["']?\)/);
@@ -2402,7 +2402,7 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
  if(bridge&&typeof bridge.postMessage==='function'){
    bridge.onmessage=e=>{try{const data=JSON.parse(e.data);if(typeof data.volume==='number'&&Number.isFinite(data.volume)){nativeVolume=clamp(data.volume);nativeKnown=true;}}catch{}};
  }
- function requestVolume(now){if(bridge&&now-lastRequest>=400){lastRequest=now;try{bridge.postMessage('get')}catch{}}}
+ function requestVolume(now){if(bridge&&now-lastRequest>=200){lastRequest=now;try{bridge.postMessage('get')}catch{}}}
  function visible(){return root.open&&!document.hidden&&knob.getClientRects().length>0;}
  function splash(x,y,strength){for(let i=0;i<Math.round(2+7*strength);i++){if(particles.length>=70)break;const life=.25+Math.random()*.5;particles.push({x,y,vx:(Math.random()-.5)*(.15+.65*strength),vy:-.12-Math.random()*(.22+.65*strength),life,max:life,r:.006+Math.random()*.011});}}
  function draw(now){raf=0;if(!visible()){lastTime=0;return;}
@@ -2411,7 +2411,13 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
    const dt=lastTime?Math.min(.045,(now-lastTime)/1000):0;lastTime=now;
    const audio=$(music()?'gmp-audio':'gr-audio'),vol=$(music()?'gmp-vol':'gr-volume');
    const playing=!audio.paused&&!audio.ended&&audio.readyState>=2;
-   const target=playing&&!reduced.matches?clamp(Number(vol?.value??audio.volume))*(nativeKnown?nativeVolume:1):0;
+   // Hardware volume determines the fill in Android; browser uses the player slider.
+   const localVolume=audio.muted?0:clamp(Number(vol?.value??audio.volume));
+   const targetLevel=nativeKnown?nativeVolume:localVolume;
+   if(level===null||reduced.matches)level=targetLevel;
+   else level+=(targetLevel-level)*(1-Math.exp(-dt*11));
+   if(Math.abs(level-targetLevel)<.001)level=targetLevel;
+   const target=playing&&!reduced.matches?localVolume*(nativeKnown?nativeVolume:1):0;
    energy+=(target-energy)*(1-Math.exp(-dt*5));
    if(playing&&!reduced.matches)angle=(angle+dt*2*Math.PI/3)%(2*Math.PI);
    phase+=dt*(2+energy*5);
@@ -2423,17 +2429,19 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
    if(rotor.complete&&rotor.naturalWidth){ctx.drawImage(rotor,-.37,-.37,.74,.74);}else{
      ctx.fillStyle='#b9f4ff';for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(0,-.035);ctx.quadraticCurveTo(-.07,-.19,-.015,-.335);ctx.quadraticCurveTo(.045,-.22,.035,-.035);ctx.closePath();ctx.fill();ctx.rotate(2*Math.PI/3);}ctx.beginPath();ctx.arc(0,0,.044,0,2*Math.PI);ctx.fill();
    }ctx.restore();
-   const surface=x=>.75+energy*(.027*Math.sin(x*17-phase)+.013*Math.sin(x*31+phase*1.25));
-   for(let i=0;i<3;i++){const a=angle+i*2*Math.PI/3-Math.PI/2,x=.5+.335*Math.cos(a),y=.5+.335*Math.sin(a),wet=y>=surface(x);if(wet&&!hits[i]&&playing&&energy>.015&&!reduced.matches)splash(x,surface(x),energy);hits[i]=wet;}
+   const base=1-level;
+   const waveEnergy=energy*Math.min(1,level*10,(1-level)*10);
+   const surface=x=>clamp(base+waveEnergy*(.027*Math.sin(x*17-phase)+.013*Math.sin(x*31+phase*1.25)));
+   for(let i=0;i<3;i++){const a=angle+i*2*Math.PI/3-Math.PI/2,x=.5+.335*Math.cos(a),y=.5+.335*Math.sin(a),wet=y>=surface(x);if(wet&&!hits[i]&&playing&&waveEnergy>.015&&!reduced.matches)splash(x,surface(x),waveEnergy);hits[i]=wet;}
    function wave(offset){ctx.beginPath();ctx.moveTo(0,surface(0)+offset);for(let x=.02;x<=1.001;x+=.02)ctx.lineTo(x,surface(x)+offset);}
-   wave(0);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();const water=ctx.createLinearGradient(0,.71,0,1);water.addColorStop(0,'rgba(101,220,255,.32)');water.addColorStop(1,'rgba(0,115,180,.69)');ctx.fillStyle=water;ctx.fill();
-   wave(0);ctx.strokeStyle=`rgba(166,245,255,${.6+.35*energy})`;ctx.lineWidth=.012;ctx.shadowColor='#65dcff';ctx.shadowBlur=pixels*.035;ctx.stroke();ctx.shadowBlur=0;
-   wave(.065);ctx.strokeStyle='rgba(101,220,255,.20)';ctx.lineWidth=.008;ctx.stroke();
+   if(level>0){wave(0);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();const water=ctx.createLinearGradient(0,base,0,1);water.addColorStop(0,'rgba(101,220,255,.32)');water.addColorStop(1,'rgba(0,115,180,.69)');ctx.fillStyle=water;ctx.fill();
+   if(level<1){wave(0);ctx.strokeStyle=`rgba(166,245,255,${.6+.35*energy})`;ctx.lineWidth=.012;ctx.shadowColor='#65dcff';ctx.shadowBlur=pixels*.035;ctx.stroke();ctx.shadowBlur=0;
+   if(base+.065<1){wave(.065);ctx.strokeStyle='rgba(101,220,255,.20)';ctx.lineWidth=.008;ctx.stroke();}}}
    for(const p of particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=1.4*dt;if(p.life<=0||p.y>=surface(p.x)){p.life=0;continue;}ctx.globalAlpha=clamp(p.life/p.max);ctx.fillStyle='#b9f8ff';ctx.shadowColor='#65dcff';ctx.shadowBlur=pixels*.025;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,2*Math.PI);ctx.fill();}
    ctx.globalAlpha=1;ctx.shadowBlur=0;particles=particles.filter(p=>p.life>0);ctx.restore();
    raf=requestAnimationFrame(draw);
  }
- function wake(){if(visible()){if(!raf)raf=requestAnimationFrame(draw);}else{if(raf)cancelAnimationFrame(raf);raf=0;lastTime=0;particles=[];}}
+ function wake(){if(visible()){if(!raf)raf=requestAnimationFrame(draw);}else{if(raf)cancelAnimationFrame(raf);raf=0;lastTime=0;level=null;particles=[];}}
  knob.append(canvas);knob.classList.add('grid-aqua-ready');
  root.addEventListener('toggle',wake);document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',wake);window.addEventListener('resize',wake);wake();
 })();
