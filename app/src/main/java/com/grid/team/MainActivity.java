@@ -139,8 +139,23 @@ public class MainActivity extends Activity {
         catch(Exception e){android.util.Log.e("GRID_MEDIA","Cannot start media service",e);}
     }
     private static java.lang.ref.WeakReference<MainActivity> widgetActivity = new java.lang.ref.WeakReference<>(null);
-    static boolean widgetCommand(String cmd){MainActivity a=widgetActivity.get();if(a==null||a.isFinishing()||a.isDestroyed()||!a.trusted(a.web.getUrl())||!("play".equals(cmd)||"prev".equals(cmd)||"next".equals(cmd)))return false;a.web.evaluateJavascript("window.gridAudioCommand?window.gridAudioCommand("+JSONObject.quote(cmd)+"):document.getElementById('gr-"+cmd+"')?.click()",null);return true;}
-    static void mediaSeek(long ms){MainActivity a=widgetActivity.get();if(a==null)return;a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed()&&a.trusted(a.web.getUrl()))a.web.evaluateJavascript("window.gridAudioSeek?.("+Math.max(0,ms)+")",null);});}
+    static boolean widgetCommand(String cmd){MainActivity a=widgetActivity.get();if(a==null||a.isFinishing()||a.isDestroyed()||!a.trusted(a.web.getUrl())||!("play".equals(cmd)||"prev".equals(cmd)||"next".equals(cmd)))return false;a.seekHandler.removeCallbacks(a.seekTask);a.web.evaluateJavascript("window.gridAudioCommand?window.gridAudioCommand("+JSONObject.quote(cmd)+"):document.getElementById('gr-"+cmd+"')?.click()",null);return true;}
+    // Coalesce rapid seek taps; only the newest target reaches the WebView.
+    private final android.os.Handler seekHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long seekTargetMs;
+    private final Runnable seekTask = () -> {
+        if(!isFinishing() && !isDestroyed() && web!=null && trusted(web.getUrl()))
+            web.evaluateJavascript("window.gridAudioSeek?.("+seekTargetMs+")",null);
+    };
+    static void mediaSeek(long ms){
+        MainActivity a=widgetActivity.get();if(a==null)return;
+        a.runOnUiThread(()->{
+            if(a.isFinishing()||a.isDestroyed())return;
+            a.seekTargetMs=Math.max(0,ms);
+            a.seekHandler.removeCallbacks(a.seekTask);
+            a.seekHandler.postDelayed(a.seekTask,110L);
+        });
+    }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
@@ -182,7 +197,7 @@ public class MainActivity extends Activity {
                 networkPanel.setVisibility(android.view.View.GONE);
                 v.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
                 networkAttempt = 0;
-                v.evaluateJavascript("if(!window.gridWidgetTimer){const sync=()=>{const a=document.getElementById('gr-audio');if(!window.gridWidget)return;const n=document.getElementById('gr-now');const station=(navigator.mediaSession?.metadata?.title||n?.textContent||'GRID RADIO').trim();const msg=JSON.stringify(window.gridAudioState?window.gridAudioState():{station,playing:!!a&&!a.paused&&!a.ended});if(msg!==window.gridWidgetLast){window.gridWidgetLast=msg;gridWidget.postMessage(msg)}};window.gridWidgetTimer=setInterval(sync,1000);document.addEventListener('play',sync,true);document.addEventListener('pause',sync,true);sync()}",null);
+                v.evaluateJavascript("if(!window.gridWidgetTimer){const sync=()=>{const a=document.getElementById('gr-audio');if(!window.gridWidget)return;const n=document.getElementById('gr-now');const station=(navigator.mediaSession?.metadata?.title||n?.textContent||'GRID RADIO').trim();const msg=JSON.stringify(window.gridAudioState?window.gridAudioState():{station,playing:!!a&&!a.paused&&!a.ended});if(msg!==window.gridWidgetLast){window.gridWidgetLast=msg;gridWidget.postMessage(msg)}};window.gridWidgetTimer=setInterval(sync,1000);document.addEventListener('play',sync,true);document.addEventListener('pause',sync,true);document.addEventListener('seeked',sync,true);sync()}",null);
                 v.evaluateJavascript("if(!window.gridApkLogin){window.gridApkLogin=true;document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&/google/i.test(b.textContent)&&/sign in|войти|anmelden|piesl/i.test(b.textContent)){e.preventDefault();e.stopImmediatePropagation();location.hash='apk-login';}},true);}",null);
             }
             @Override public void doUpdateVisitedHistory(WebView v,String url,boolean reload) {
@@ -463,6 +478,6 @@ public class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==11&&geo!=null){geo.invoke(geoOrigin,checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED,false);geo=null;}if(r==12&&pending!=null){if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED)pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();pending=null;}}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);web.saveState(b);if(pendingSave!=null)b.putString("gridPendingPdf",pendingSave.getAbsolutePath());}
-    @Override protected void onDestroy(){stopService(new Intent(this,GridVoiceService.class));networkHandler.removeCallbacks(retryTask);if(widgetActivity.get()==this){widgetActivity.clear();GridRadioWidget.refresh(this,"GRID RADIO",false);}abortPdf();stopService(new Intent(this,GridMediaService.class));super.onDestroy();}
+    @Override protected void onDestroy(){seekHandler.removeCallbacks(seekTask);stopService(new Intent(this,GridVoiceService.class));networkHandler.removeCallbacks(retryTask);if(widgetActivity.get()==this){widgetActivity.clear();GridRadioWidget.refresh(this,"GRID RADIO",false);}abortPdf();stopService(new Intent(this,GridMediaService.class));super.onDestroy();}
     @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }

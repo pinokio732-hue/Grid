@@ -26,21 +26,27 @@ public class GridRadioWidget extends AppWidgetProvider {
     private static final Bitmap[] turbines=new Bitmap[12];
     private static Context app;
     private static int frame;
+    private static boolean ticking;
+    private static final long FRAME_MS=650L;
     private static final Runnable tick=new Runnable(){ public void run(){
-        if(app==null)return;
+        if(app==null){ticking=false;return;}
         AppWidgetManager m=AppWidgetManager.getInstance(app);
         int[] ids=m.getAppWidgetIds(new ComponentName(app,GridRadioWidget.class));
         SharedPreferences p=prefs(app);
-        if(ids.length==0||!p.getBoolean("playing",false))return;
+        if(ids.length==0||!p.getBoolean("playing",false)){ticking=false;return;}
         PowerManager pm=(PowerManager)app.getSystemService(Context.POWER_SERVICE);
         if(pm!=null&&pm.isInteractive()){
             frame=(frame+1)%12;
             for(int id:ids){RemoteViews v=new RemoteViews(app.getPackageName(),R.layout.grid_radio_widget);decorate(app,v,p);m.partiallyUpdateAppWidget(id,v);}
         }
-        handler.postDelayed(this,500);
+        handler.postDelayed(this,FRAME_MS);
     }};
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("widget_radio",0);}
-    private static void animate(Context c){app=c.getApplicationContext();if(!prefs(c).getBoolean("playing",false)){handler.removeCallbacks(tick);return;}handler.removeCallbacks(tick);handler.postDelayed(tick,500);}
+    private static void animate(Context c){
+        app=c.getApplicationContext();
+        if(!prefs(c).getBoolean("playing",false)){handler.removeCallbacks(tick);ticking=false;return;}
+        if(!ticking){ticking=true;handler.postDelayed(tick,FRAME_MS);}
+    }
     private static int drawable(Context c,String name){return c.getResources().getIdentifier(name,"drawable",c.getPackageName());}
     private static Bitmap marker(Context c,int n,long pos,long duration){
         final int w=600,h=80;
@@ -59,7 +65,7 @@ public class GridRadioWidget extends AppWidgetProvider {
         boolean playing=p.getBoolean("playing",false);int n=playing?frame:0;
         v.setImageViewResource(R.id.widget_wave,drawable(c,"grid_wave_"+n));
         v.setImageViewResource(R.id.widget_neon,drawable(c,"grid_neon_"+n));
-        v.setImageViewResource(R.id.widget_play,drawable(c,"grid_turbine_"+frame));
+        v.setImageViewResource(R.id.widget_play,drawable(c,"grid_turbine_"+n));
         long duration=p.getLong("duration",0),position=p.getLong("position",-1);
         boolean seekable=duration>0&&position>=0;
         v.setTextViewText(R.id.widget_title,seekable?"GRID MUSIC":"GRID RADIO");
@@ -69,15 +75,29 @@ public class GridRadioWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.widget_seek_zones,seekable?View.VISIBLE:View.GONE);
         if(seekable){
             // Extrapolate at most one sync interval; actual player updates every second.
-            if(playing)position+=Math.max(0,Math.min(1000,SystemClock.elapsedRealtime()-p.getLong("stamp",0)));
+            if(playing)position+=Math.max(0,Math.min(2000,SystemClock.elapsedRealtime()-p.getLong("stamp",0)));
             v.setImageViewBitmap(R.id.widget_seek_marker,marker(c,n,position,duration));
         }
     }
     static void refresh(Context c,String station,boolean playing){refresh(c,station,playing,-1,0);}
     static void refresh(Context c,String station,boolean playing,long position,long duration){
-        prefs(c).edit().putString("station",station).putBoolean("playing",playing).putLong("position",position).putLong("duration",duration).putLong("stamp",SystemClock.elapsedRealtime()).apply();
+        SharedPreferences p=prefs(c);
+        boolean changed=!p.contains("station") || !station.equals(p.getString("station",""))
+                || playing!=p.getBoolean("playing",false) || duration!=p.getLong("duration",0)
+                || (position>=0)!=(p.getLong("position",-1)>=0);
+        long previous=p.getLong("position",-1), stamp=p.getLong("stamp",0);
+        long now=SystemClock.elapsedRealtime();
+        long expected=previous+(playing?Math.max(0,Math.min(2000,now-stamp)):0);
+        boolean jumped=position>=0 && previous>=0 && Math.abs(position-expected)>1500;
+        p.edit().putString("station",station).putBoolean("playing",playing).putLong("position",position).putLong("duration",duration).putLong("stamp",now).apply();
         AppWidgetManager m=AppWidgetManager.getInstance(c);
-        for(int id:m.getAppWidgetIds(new ComponentName(c,GridRadioWidget.class)))render(c,m,id);
+        for(int id:m.getAppWidgetIds(new ComponentName(c,GridRadioWidget.class))){
+            if(changed)render(c,m,id);
+            else if(jumped||(!playing&&position!=previous)){
+                RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.grid_radio_widget);
+                decorate(c,v,p);m.partiallyUpdateAppWidget(id,v);
+            }
+        }
         animate(c);
     }
     static void render(Context c,AppWidgetManager m,int id){
@@ -90,7 +110,7 @@ public class GridRadioWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.widget_title,openPi);v.setOnClickPendingIntent(R.id.widget_station,openPi);m.updateAppWidget(id,v);
     }
     @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)render(c,m,id);animate(c);}
-    @Override public void onDisabled(Context c){handler.removeCallbacks(tick);super.onDisabled(c);}
+    @Override public void onDisabled(Context c){handler.removeCallbacks(tick);ticking=false;super.onDisabled(c);}
     @Override public void onReceive(Context c,Intent i){super.onReceive(c,i);if(!ACTION.equals(i.getAction()))return;
         String cmd=i.getStringExtra("cmd");
         if("seek".equals(cmd)){
