@@ -2414,7 +2414,7 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
 #gr-radio[open] .grid-audio-layout>#gmp[hidden],#gr-radio[open] .grid-audio-layout>.gr-radio-body[hidden]{display:none!important}
 </style><script id="grid-scroll-v211-js">(()=>{const root=document.getElementById('gr-radio'),shell=root?.querySelector('.one-shell'),radio=root?.querySelector('.gr-radio-body'),music=document.getElementById('gmp');if(!root||!shell||!radio||!music)return;const layout=document.createElement('div');layout.className='grid-audio-layout';root.append(layout);layout.append(shell,radio,music);})();</script><style id="grid-glass-v212">
 #gr-radio[open] .one-shell .gr-mechanics{margin-top:calc(-1 * clamp(105px,19dvh,145px))!important}
-#gr-radio[open] .one-shell #gr-play{background:rgba(5,25,39,.43)!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#gr-radio[open] .one-shell #gr-play{background:linear-gradient(145deg,rgba(210,247,255,.065),rgba(4,20,30,.015) 46%,rgba(101,220,255,.045))!important;background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 0 15px var(--glow,#65dcff88),inset 0 0 5px #b9f4ff35!important}
 @media(max-height:520px){#gr-radio[open] .one-shell .gr-mechanics{margin-top:-87px!important}}
 </style><style id="grid-aqua-v214">
 #gr-radio #gr-play.grid-aqua-ready:after{visibility:hidden!important;animation:none!important}
@@ -2490,9 +2490,11 @@ html.grid-audio-open,body.grid-audio-open{overflow:hidden!important;overscroll-b
    const surface=x=>clamp(base+waveEnergy*(.027*Math.sin(x*17-phase)+.013*Math.sin(x*31+phase*1.25)));
    for(let i=0;i<3;i++){const a=angle+i*2*Math.PI/3-Math.PI/2,x=.5+.335*Math.cos(a),y=.5+.335*Math.sin(a),wet=y>=surface(x);if(wet&&!hits[i]&&playing&&waveEnergy>.015&&!reduced.matches)splash(x,surface(x),waveEnergy);hits[i]=wet;}
    function wave(offset){ctx.beginPath();ctx.moveTo(0,surface(0)+offset);for(let x=.02;x<=1.001;x+=.02)ctx.lineTo(x,surface(x)+offset);}
-   if(level>0){wave(0);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();const water=ctx.createLinearGradient(0,base,0,1);water.addColorStop(0,'rgba(101,220,255,.32)');water.addColorStop(1,'rgba(0,115,180,.69)');ctx.fillStyle=water;ctx.fill();
-   if(level<1){wave(0);ctx.strokeStyle=`rgba(166,245,255,${.6+.35*energy})`;ctx.lineWidth=.012;ctx.shadowColor='#65dcff';ctx.shadowBlur=pixels*.035;ctx.stroke();ctx.shadowBlur=0;
-   if(base+.065<1){wave(.065);ctx.strokeStyle='rgba(101,220,255,.20)';ctx.lineWidth=.008;ctx.stroke();}}}
+   if(level>0){wave(0);ctx.lineTo(1,1);ctx.lineTo(0,1);ctx.closePath();const water=ctx.createLinearGradient(0,base,0,1);water.addColorStop(0,'rgba(144,230,255,.12)');water.addColorStop(.16,'rgba(67,175,215,.18)');water.addColorStop(.65,'rgba(14,79,115,.23)');water.addColorStop(1,'rgba(9,53,82,.31)');ctx.fillStyle=water;ctx.fill();
+   // Smoked glass: faint edge reflections, with the original equalizer visible through the tint.
+   ctx.save();ctx.clip();const glass=ctx.createLinearGradient(0,0,1,0);glass.addColorStop(0,'rgba(183,238,255,.12)');glass.addColorStop(.12,'rgba(183,238,255,.025)');glass.addColorStop(.5,'rgba(183,238,255,0)');glass.addColorStop(.86,'rgba(183,238,255,.025)');glass.addColorStop(1,'rgba(183,238,255,.10)');ctx.fillStyle=glass;ctx.fillRect(0,0,1,1);ctx.restore();
+   if(level<1){wave(0);ctx.strokeStyle=`rgba(187,242,255,${.43+.23*energy})`;ctx.lineWidth=.006;ctx.shadowColor='#65dcff';ctx.shadowBlur=pixels*.012;ctx.stroke();ctx.shadowBlur=0;
+   if(base+.016<1){wave(.016);ctx.strokeStyle='rgba(164,224,245,.13)';ctx.lineWidth=.004;ctx.stroke();}}}
    for(const p of particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=1.4*dt;if(p.life<=0||p.y>=surface(p.x)){p.life=0;continue;}ctx.globalAlpha=clamp(p.life/p.max);ctx.fillStyle='#b9f8ff';ctx.shadowColor='#65dcff';ctx.shadowBlur=pixels*.025;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,2*Math.PI);ctx.fill();}
    ctx.globalAlpha=1;ctx.shadowBlur=0;particles=particles.filter(p=>p.life>0);ctx.restore();
    raf=requestAnimationFrame(draw);
@@ -2523,4 +2525,7 @@ const row=document.createElement('div');row.className='grid-track-meta';const fo
 function syncFormat(){const f=name.dataset.audioFormat||'';format.textContent=f;format.hidden=!f;}
 new MutationObserver(syncFormat).observe(name,{attributes:true,attributeFilter:['data-audio-format']});syncFormat();})();
 </script>
+<style id="grid-smoked-glass-v218">
+#gr-radio[open] .one-shell #gr-play.grid-aqua-ready{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 0 16px var(--glow,#65dcff88),inset 0 0 5px #b9f4ff35!important}
+</style>
 </body></html>
