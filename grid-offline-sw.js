@@ -2,25 +2,54 @@ const CACHE='grid-offline-20261211-v45-network-first';
 const ROOT=new URL('./',self.location.href);
 const SDK=['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(x=>'https://www.gstatic.com/firebasejs/13.4.0/'+x);
 const SHELL=['index.html','grid_background.jpg','icon-192.png','icon-512.png','manifest.json'].map(x=>new URL(x,ROOT).href);
-self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll([...SHELL,...SDK].map(url=>new Request(url,{cache:"reload"})));await self.skipWaiting()})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('grid-offline-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
-// Navigation: prefer the current published HTML; keep offline cache as fallback.
+// Reuse installed v45 pages. Optional assets cannot block activation.
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+
+const INDEX=SHELL[0];
+async function load(c,key,queue){
+ const response=await fetch(key,{cache:'no-cache'});
+ if(response.status===200 && !response.redirected &&
+   (key!==INDEX || response.headers.get('content-type')?.includes('text/html'))){
+   const write=c.put(key,response.clone()).catch(err=>console.warn('GRID cache',err));
+   if(queue)queue.push(write);else await write;
+ }
+ return response;
+}
+async function warm(c,key){
+ if(!await c.match(key))await load(c,key);
+}
 self.addEventListener('fetch',e=>{
- const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;
- const nav=r.mode==='navigate'&&u.origin===ROOT.origin&&u.pathname.startsWith(ROOT.pathname);
- const sdk=u.origin==='https://www.gstatic.com'&&u.pathname.startsWith('/firebasejs/13.4.0/');
- const shell=SHELL.includes(u.href);if(!nav&&!sdk&&!shell)return;
- e.respondWith((async()=>{
-  const c=await caches.open(CACHE);const key=nav?SHELL[0]:r;
-  if(nav){
-   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),3500);
-   try{const fresh=await fetch(key,{cache:'no-store',signal:controller.signal});
-    if(fresh.ok){try{await c.put(key,fresh.clone())}catch(_){}return fresh}
-    const cached=await c.match(key);return cached||fresh;
-   }catch(err){const cached=await c.match(key);if(cached)return cached;throw err}
-   finally{clearTimeout(timer)}
-  }
-  const cached=await c.match(key);if(cached)return cached;
-  const v=await fetch(key);if(v.ok)try{await c.put(key,v.clone())}catch(_){}return v;
- })());
+ const r=e.request;
+ if(r.method!=='GET'||r.headers.has('range'))return;
+ const url=new URL(r.url);
+ const page=url.origin===ROOT.origin &&
+  (url.pathname===ROOT.pathname||url.pathname===new URL(INDEX).pathname)
+  && (r.mode==='navigate'||url.href===INDEX);
+ if(!page&&!SHELL.includes(url.href)&&!SDK.includes(url.href))return;
+ const key=page?INDEX:url.href;
+ const work=(async()=>{
+   let c,hit;
+   try{c=await caches.open(CACHE);hit=await c.match(key)}
+   catch{return {response:fetch(r)}}
+   const background=[];
+   if(page){
+     if(hit)background.push(load(c,INDEX));
+     else background.push(...SDK.map(k=>warm(c,k)));
+   }
+   const response=hit||load(c,key,background);
+   return {response,done:Promise.resolve(response).then(()=>Promise.allSettled(background))};
+ })();
+ e.respondWith(work.then(x=>x.response));
+ e.waitUntil(work.then(x=>x.done));
 });
+// A first visit is already in progress when the worker takes control.
+self.addEventListener('activate',e=>{
+ e.waitUntil(self.clients.claim());
+ // Best effort only: never hold activation open for a slow network.
+ void (async()=>{
+ try{
+  const c=await caches.open(CACHE);
+  await Promise.allSettled([INDEX,...SDK].map(k=>warm(c,k)));
+  await Promise.allSettled(SHELL.slice(1).map(k=>warm(c,k)));
+ }catch{}
+})();});
