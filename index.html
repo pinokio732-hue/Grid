@@ -442,6 +442,21 @@ body .gr-geo{margin-bottom:calc(95px + env(safe-area-inset-bottom))!important;pa
 #wp160 a{display:block;color:#85e6ff;margin-top:14px}
 #wp160 h3{font-size:15px;margin:18px 0 6px}
 </style>
+<style>
+#wp160{padding:10px;max-height:94dvh}
+#wp160 .wpDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#wp160 :is(.wpDays,.wpNav,.wpHours) button{min-width:0!important;margin:0!important;padding:4px 0!important;line-height:1.2!important;width:auto!important;min-height:42px!important;border-radius:10px!important;border:1px solid #31516a!important;background:#102e43!important;color:#d4edf9!important;font-size:12px!important;box-shadow:none!important}
+#wp160 .wpDays button span{display:block;font-size:11px}
+#wp160 .wpDays button b{font-size:15px}
+#wp160 :is(.wpDays,.wpHours) button[aria-pressed=true]{background:#78f0d7!important;border-color:#78f0d7!important;color:#062435!important}
+#wp160 .wpNav{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;text-align:center;margin:5px 0;gap:3px;font-size:13px}
+#wp160 .wpNav button{font-size:25px!important;background:transparent!important;border:none!important}
+#wp160 .wpNav button:disabled{opacity:.25}
+#wp160 .wpGraphic{touch-action:pan-y pinch-zoom}
+#wp160 .wpHours{display:flex;gap:5px;overflow-x:auto;margin-top:8px;scrollbar-width:thin}
+#wp160 .wpHours button{flex:0 0 57px}
+#wp160 .wpLegend{font-size:12px;color:#8ee9ff;text-align:center;margin-top:6px}
+</style>
 </head>
 <body>
 <canvas id="grid-live-bg" aria-hidden="true"></canvas>
@@ -1666,24 +1681,108 @@ function wpOpen(initial=null){
  const status=add('div','',dlg,'wpNote');status.setAttribute('role','status');
  const body=add('section','');const foot=add('a','Open-Meteo ↗');foot.href='https://open-meteo.com/';foot.target='_blank';foot.rel='noopener';
  const fmt=v=>v?v.v.toFixed(1)+' m/s':'—';
- const dir=v=>v?.d==null?'—':['N','NE','E','SE','S','SW','W','NW'][Math.round(v.d/45)%8]+' '+Math.round(v.d)%360+'°';
- const time=t=>new Date(t*1000).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit',hour12:false});
+ const ui=({ru:['Сегодня','Сейчас','Прогноз','Высота','Скорость','Куда','Стрелки показывают, куда дует ветер. Север ↑','м','м/с','Предыдущий день','Следующий день','Час','Время на объекте'],de:['Heute','Jetzt','Prognose','Höhe','Tempo','Nach','Pfeile zeigen die Windbewegung. Norden ↑','m','m/s','Vortag','Nächster Tag','Stunde','Zeit am Standort'],lv:['Šodien','Tagad','Prognoze','Augstums','Ātrums','Uz','Bultas rāda, kurp pūš vējš. Ziemeļi ↑','m','m/s','Iepriekšējā diena','Nākamā diena','Stunda','Vietējais laiks']})[lang]||['Today','Now','Forecast','Height','Speed','To','Arrows show where wind blows. North ↑','m','m/s','Previous day','Next day','Hour','Site time'];
+ let choice=null;
+ const heights=[180,160,120,80,10];
+ function windDrawing(read){
+ const units=ui[7],speeds=ui[8];
+ const compass=lang==='ru'?['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ']:lang==='de'?['N','NO','O','SO','S','SW','W','NW']:lang==='lv'?['Z','ZA','A','DA','D','DR','R','ZR']:['N','NE','E','SE','S','SW','W','NW'];
+ const rows=heights.map(l=>{
+  const y=380-1.8*l,v=read(l),focus=l===160,col=focus?'#70ffdc':'#ebf8ff',flow=v?.d==null?null:(v.d+180)%360;
+  const speed=v?(focus?'≈ ':'')+v.v.toFixed(1):'—';
+  return `<g class="windRow" transform="translate(0 ${y})">
+  <path d="M10 0H142" stroke="${focus?'#6affe2':'#70accc'}" opacity=".8" stroke-dasharray="3 4"/>
+  <rect x="128" y="-16" width="226" height="32" rx="9" fill="${focus?'#09504d':'#102f47'}" stroke="${focus?'#55ecce':'#2b5069'}"/>
+  <text x="137" y="5" font-size="15" font-weight="600" fill="${col}">${l} ${units}</text>
+  <text x="244" y="6" text-anchor="end" font-weight="750" font-size="17" fill="${col}">${speed}</text>
+  <text x="248" y="5" font-size="12" fill="${col}">${speeds}</text>
+  ${flow===null?'<text x="310" y="5" fill="#abc">—</text>':`<circle cx="301" cy="0" r="13" fill="#061b2d"/><path d="M0 10V-9M-6 -3L0 -9L6 -3" stroke="${focus?'#70ffdc':'#6addff'}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(301 0) rotate(${flow})"/><text x="332" y="5" text-anchor="middle" fill="${col}" font-size="14">${compass[Math.round(flow/45)%8]}</text>`}
+  </g>`
+ }).join('');
+ return `<svg viewBox="0 0 360 395" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums">
+ <defs>
+ <linearGradient id="wpSky" x2="0" y2="1"><stop stop-color="#081d32"/><stop offset="1" stop-color="#225772"/></linearGradient>
+ <linearGradient id="wpPole"><stop stop-color="#7392a6"/><stop offset=".26" stop-color="#f2fbff"/><stop offset=".56" stop-color="#c5dae6"/><stop offset="1" stop-color="#597588"/></linearGradient>
+ <path id="wpBlade" d="M-2 0L-3 -13Q-9 -21 -7 -36Q-5 -64 0 -89Q2 -88 2 -71L3 -21L2 0Z" fill="#d9eaf4" stroke="#88adc3" stroke-width=".7"/>
+ </defs>
+ <rect width="360" height="395" rx="15" fill="url(#wpSky)"/>
+ <g fill="#b9dbe9" font-size="12" text-anchor="middle"><text x="158" y="22">${ui[3]}</text><text x="235" y="22">${ui[4]}</text><text x="317" y="22">${ui[5]}</text></g>
+ <path d="M0 346Q55 316 120 344T252 341T360 338V381H0Z" fill="#1e4555"/>
+ <path d="M0 367Q62 342 140 368T360 359V380Q360 395 345 395H15Q0 395 0 380Z" fill="#112e3a"/>
+ ${rows}
+ <path d="M69 380L77 108H89L98 380Z" fill="url(#wpPole)"/>
+ <path d="M74.6 190H91.7L92 202H74.2Z" fill="#ce4851"/>
+ <path d="M76 147H90M73 241H94M71 314H96" stroke="#728f9f"/>
+ <path d="M76 380V361Q80 357 84 361V380" fill="#49647a"/>
+ <path d="M64 380H103" stroke="#a2c2d0" stroke-width="4"/>
+ <path d="M58 93L65 92H105Q118 92 116 103L110 111H65L58 106Z" fill="#dcecf4"/>
+ <path d="M60 106L115 101L110 111H65Z" fill="#819eb0"/>
+ <path d="M96 99H116" stroke="#db514e" stroke-width="3"/>
+ <circle cx="99" cy="89" r="2" fill="#ff766b"/>
+ <g transform="translate(58 103) scale(.64 1) rotate(-58)">
+ <use href="#wpBlade"/><use href="#wpBlade" transform="rotate(120)"/><use href="#wpBlade" transform="rotate(240)"/>
+ </g><circle cx="58" cy="103" r="8" fill="url(#wpPole)" stroke="#d7efff"/><circle cx="56" cy="102" r="3" fill="#749aaf"/>
+ </svg>`
+ }
  function draw(data){
-  const c=data.current,h=data.hourly,main=wpLevel(c,160);
-  const hero=add('div','',body,'wpHero');add('b','160 m · '+w[3],hero);add('strong',(main?'≈ ':'')+fmt(main),hero);add('span',w[4]+'   '+dir(main),hero);
-  add('p','≈ '+w[6],body,'wpNote');
-  const levels=[10,80,120,160,180],values=levels.map(l=>wpLevel(c,l)),max=Math.max(1,...values.map(v=>v?.v||0));
-  const row=(t,v,highlight=false,limit=max)=>{
-   const el=add('div','',body,'wpLine'+(highlight?' wpFocus':''));
-   add('b',t,el);const cell=add('div','',el);add('span',(highlight&&v?'≈ ':'')+fmt(v),cell);
-   const bar=add('i','',cell);bar.style.width=(100*(v?.v||0)/limit)+'%';add('span',dir(v),el)
-  };
-  levels.forEach((l,i)=>row(l+' m',values[i],l===160));
-  add('h3',w[5]+' · ≈ 160 m',body);
-  const forecast=(h?.time||[]).map((t,i)=>[t,wpLevel(h,160,i)]).filter(([t])=>t>c.time&&t*1000>Date.now()).slice(0,12);
-  const peak=Math.max(1,...forecast.map(([t,v])=>v?.v||0));
-  for(const [t,v] of forecast)row(time(t),v,false,peak);
-  if(!forecast.length)add('p','—',body)
+  const c=data.current,h=data.hourly,zone=data.timezone||'UTC';
+  const dateFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'});
+  const day=t=>dateFmt.format(t*1000);
+  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const hh=t=>clock.format(t*1000);
+  const dateLabel=(t,o)=>new Intl.DateTimeFormat(lang,{timeZone:zone,...o}).format(t*1000);
+  const slots=[{t:c.time,now:true},...(h?.time||[]).map((t,i)=>({t,i})).filter(x=>x.t>c.time&&x.t*1000>Date.now())];
+  const days=[...new Set(slots.map(x=>day(x.t)))].slice(0,7);
+  let picked=slots.find(x=>x.t===choice&&days.includes(day(x.t)))||slots[0];
+  const daysEl=add('div','',body,'wpDays'),controls=add('div','',body,'wpNav');
+  const prev=add('button','‹',controls),heading=add('b','',controls),next=add('button','›',controls);
+  prev.setAttribute('aria-label',ui[9]);next.setAttribute('aria-label',ui[10]);
+  const chart=add('div','',body,'wpGraphic'),hours=add('div','',body,'wpHours');
+  hours.setAttribute('aria-label',ui[11]);
+  add('div',ui[6],body,'wpLegend');add('p','≈ 160 '+ui[7]+' · '+w[6],body,'wpNote');
+  const forecast=add('div','',body);
+  const level=(s,l)=>s.now?wpLevel(c,l):wpLevel(h,l,s.i);
+  function choose(i){
+   if(i<0||i>=days.length)return;
+   const opts=slots.filter(x=>day(x.t)===days[i]);
+   render(opts.find(x=>hh(x.t).slice(0,2)===hh(picked.t).slice(0,2))||opts[0]);
+  }
+  prev.onclick=()=>choose(days.indexOf(day(picked.t))-1);next.onclick=()=>choose(days.indexOf(day(picked.t))+1);
+  const buttons=days.map((k,i)=>{
+   const t=slots.find(x=>day(x.t)===k).t,b=add('button','',daysEl);
+   add('span',dateLabel(t,{weekday:'short'}).replace('.',''),b);
+   add('b',dateLabel(t,{day:'2-digit'}),b);b.onclick=()=>i===0?render(slots[0]):choose(i);return b
+  });
+  let touch;
+  chart.ontouchstart=e=>{touch=e.touches.length===1?e.touches[0]:null};
+  chart.ontouchend=e=>{if(!touch)return;const p=e.changedTouches[0],dx=p.clientX-touch.clientX,dy=p.clientY-touch.clientY;touch=null;if(Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.5)choose(days.indexOf(day(picked.t))+(dx<0?1:-1))};
+  function render(s){
+   picked=s;choice=s.now?null:s.t;
+   const idx=days.indexOf(day(s.t));
+   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===idx)));
+   prev.disabled=idx===0;next.disabled=idx===days.length-1;
+   heading.textContent=(s.now?ui[1]:ui[2])+' · '+dateLabel(s.t,{day:'numeric',month:'short'})+' · '+hh(s.t);
+   status.textContent=(targetName()+' · '+ui[12]+' · '+zone);
+   chart.innerHTML=windDrawing(l=>level(s,l));
+   hours.replaceChildren();
+   for(const x of slots.filter(x=>day(x.t)===days[idx])){
+    const b=add('button',x.now?ui[1]:hh(x.t),hours);b.onclick=()=>render(x);b.setAttribute('aria-pressed',String(x===s));
+   }
+   const active=hours.querySelector('[aria-pressed=true]');hours.scrollLeft=active.offsetLeft-hours.offsetLeft-hours.clientWidth/2+active.offsetWidth/2;
+   forecast.replaceChildren();
+   const future=slots.filter(x=>x.t>s.t).slice(0,12);
+   if(future.length)add('h3',w[5]+' · ≈ 160 '+ui[7],forecast);
+   const max=Math.max(1,...future.map(x=>level(x,160)?.v||0));
+   for(const x of future){
+    const v=level(x,160),row=add('div','',forecast,'wpLine');
+    add('b',hh(x.t),row);const cell=add('div','',row);add('span',fmt(v),cell);
+    add('i','',cell).style.width=(100*(v?.v||0)/max)+'%';
+    add('span',v?.d==null?'—':'↑ '+Math.round((v.d+180)%360)%360+'°',row);
+    if(v?.d!=null){const end=row.lastChild;end.textContent='';const arrow=add('span','↑',end);arrow.style.cssText='display:inline-block;color:#74e9ff;transform:rotate('+((v.d+180)%360)+'deg)';add('span',' '+Math.round((v.d+180)%360)%360+'°',end)}
+   }
+  }
+  function targetName(){return sel.value||w[1]}
+  render(picked)
  }
  let version=0,controller,expiry;
  async function load(){
@@ -1702,19 +1801,19 @@ function wpOpen(initial=null){
    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error();
    phase=9;
    const fields=levels=>levels.flatMap(k=>['wind_speed_'+k+'m','wind_direction_'+k+'m']).join(',');
-   const q=new URLSearchParams({latitude:lat.toFixed(3),longitude:lon.toFixed(3),current:fields([10,80,120,180]),hourly:fields([120,180]),forecast_hours:13,wind_speed_unit:'ms',timeformat:'unixtime'});
+   const q=new URLSearchParams({latitude:lat.toFixed(3),longitude:lon.toFixed(3),current:fields([10,80,120,180]),hourly:fields([10,80,120,180]),forecast_days:8,timezone:'auto',wind_speed_unit:'ms',timeformat:'unixtime'});
    timer=setTimeout(()=>ctrl.abort(),18000);
    const res=await fetch('https://api.open-meteo.com/v1/forecast?'+q,{signal:ctrl.signal,cache:'no-store'});
    if(!res.ok)throw Error();
    const data=await res.json(),t=data.current?.time,age=Date.now()-t*1000;
    if(id!==version)return;
    if(!Number.isFinite(t)||age>1800000||age< -60000)throw Error();
-   status.textContent=(target||w[1])+' · '+time(t)+' · '+w[10];draw(data);
+   draw(data);
    expiry=setTimeout(()=>{if(id===version){body.replaceChildren();status.textContent=w[9]}},1800000-age)
   }catch(e){if(id===version){body.replaceChildren();status.textContent=e?.code==='permission-denied'?'Firebase · permission-denied':w[phase]}}
   finally{clearTimeout(timer)}
  }
- sel.onchange=refresh.onclick=()=>load();
+ sel.onchange=()=>{choice=null;load()};refresh.onclick=()=>load();
  document.body.append(dlg);dlg.showModal();load();
  const tick=setInterval(()=>{if(!document.hidden)load()},600000);
  const resume=()=>{if(!document.hidden)load()};document.addEventListener('visibilitychange',resume);
