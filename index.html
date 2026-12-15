@@ -574,48 +574,40 @@ function mapScript(url,ready){if(ready())return Promise.resolve();return new Pro
 async function mapPanel(n=null){clear();btn('← '+t(5),()=>show(n===null?home:()=>list(n)));text(mw()[n===null?0:1]+(n===null?'':' · '+n));const host=document.createElement('section');host.className='panel';screen.append(host);const names=[...new Set(jobs.map(j=>j.turbine))];const records=new Map();const mapEl=document.createElement('div');mapEl.style.cssText='height:360px;width:100%;border-radius:12px;z-index:0';host.append(mapEl);let map=null,marker=null,layer=null,photo='',lat,lon,locationLoaded=false,coordsBusy=false,coordEpoch=0,gpsBusy=false;const controls=document.createElement('div');host.append(controls);const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;controls.append(b);return b};const input=(label)=>{const e=document.createElement('input');e.type='text';e.inputMode='decimal';e.autocomplete='off';e.placeholder=label;controls.append(e);return e};let a,b,preview,gpsStatus,needsPoint=false;const num=v=>{const q=String(v??'').trim().replace(',','.');return q===''?NaN:Number(q)};const valid=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&Math.abs(x)<=90&&Math.abs(y)<=180;function clearPoint(){locationLoaded=true;lat=lon=undefined;if(a){a.value='';b.value=''}if(map&&marker){map.removeLayer(marker);marker=null}}function point(x,y){if(!valid(x,y)||coordsBusy)return;locationLoaded=true;needsPoint=false;lat=x;lon=y;if(a){a.value=x;b.value=y}if(map&&n!==null){if(marker)marker.setLatLng([x,y]);else marker=L.marker([x,y]).addTo(map);map.setView([x,y],Math.max(map.getZoom(),15))}}const mapFixWords=({ru:['Получаем GPS…','Точность GPS: ',' м. Проверьте метку на карте.','GPS недоступен. Проверьте разрешение геолокации и выйдите на открытое место. Можно вставить координаты или выбрать точку на карте.','Вставьте координаты из Google Maps','Использовать координаты','Неверный формат координат','Камера в приложении','Сделать снимок','Закрыть','Камера недоступна. Разрешите доступ к камере либо используйте системную камеру или галерею.','Точка выбрана на карте'],en:['Getting GPS…','GPS accuracy: ',' m. Check the pin.','GPS unavailable. Check location permission or go outside. Paste coordinates or tap the map.','Paste coordinates from Google Maps','Use coordinates','Invalid coordinates','In-app camera','Capture','Close','Camera unavailable. Allow camera permission or use the system camera/gallery.','Map point selected'],de:['GPS wird ermittelt…','GPS-Genauigkeit: ',' m. Marker prüfen.','GPS nicht verfügbar. Standortfreigabe prüfen oder ins Freie gehen. Koordinaten einfügen oder Karte antippen.','Koordinaten aus Google Maps einfügen','Koordinaten übernehmen','Ungültige Koordinaten','Kamera in der App','Aufnehmen','Schließen','Kamera nicht verfügbar. Kamerazugriff erlauben oder Systemkamera/Galerie nutzen.','Kartenpunkt gewählt'],lv:['GPS tiek noteikts…','GPS precizitāte: ',' m. Pārbaudiet punktu.','GPS nav pieejams. Pārbaudiet atļaujas vai izejiet ārā. Ievadiet koordinātas vai izvēlieties kartē.','Ielīmējiet Google Maps koordinātas','Izmantot koordinātas','Nederīgas koordinātas','Kamera lietotnē','Uzņemt','Aizvērt','Kamera nav pieejama. Atļaujiet piekļuvi vai izmantojiet sistēmas kameru/galeriju.','Punkts izvēlēts kartē']})[lang]||[];
 const gpsMsgs=({ru:['Геолокация недоступна в этом окне','Доступ запрещён. Проверьте разрешение на местоположение для сайта и приложения.','Телефон не определил положение. Проверьте, включена ли геолокация.','Время ожидания истекло. Попробуйте на открытом месте.','Координаты получены, но карта не обновилась. Проверьте поля.','Повторный поиск…'],de:['Standort nicht verfügbar','Standort für Website und App erlauben','Keine Position. Standort aktivieren.','Zeitüberschreitung. Im Freien versuchen.','Position erhalten, Kartenfehler. Felder prüfen.','Erneute Suche…'],lv:['Atrašanās vieta nav pieejama','Atļaujiet atrašanās vietu vietnei un lietotnei','Nav pozīcijas. Ieslēdziet GPS.','Laiks beidzies. Mēģiniet ārā.','Pozīcija saņemta, kartes kļūda. Pārbaudiet laukus.','Meklē atkārtoti…']})[lang]||['Geolocation unavailable','Allow location for site and app','No fix. Check location services.','Timed out. Try outdoors.','Position received, map failed. Check fields.','Retrying…'];
 function gpsFailure(code){return Error('GPS-'+code+' · '+gpsMsgs[code])}
-const fresh=p=>p&&valid(p.coords.latitude,p.coords.longitude)&&Number.isFinite(p.coords.accuracy)&&p.coords.accuracy>=0&&Date.now()-p.timestamp>=-1000&&Date.now()-p.timestamp<=30000;
-function phoneFix(){
- return new Promise((resolve,reject)=>{
-  const geo=navigator.geolocation;
-  if(!geo||window.isSecureContext===false)return reject(gpsFailure(0));
-  let best=null,finished=false,id,timer;
-  function end(code){
-   if(finished)return;finished=true;clearTimeout(timer);
-   if(id!=null)geo.clearWatch(id);
-   window.removeEventListener('grid-alt-fix',accept);
-   if(code===1||!fresh(best))return reject(gpsFailure(code||3));
-   const xy=[best.coords.latitude,best.coords.longitude];
-   Object.defineProperties(xy,{accuracy:{value:best.coords.accuracy},time:{value:best.timestamp}});
-   window.dispatchEvent(new CustomEvent('grid-map-fix',{detail:best}));resolve(xy)
-  }
-  function accept(e){consider(e.detail)}
-  function consider(p){
-   if(finished||!fresh(p))return;
-   if(!fresh(best)||p.coords.accuracy<=best.coords.accuracy)best=p;
-   if(best.coords.accuracy<=30)end(0)
-  }
-  timer=setTimeout(()=>end(3),45000);
-  window.addEventListener('grid-alt-fix',accept);
-  try{
-   id=geo.watchPosition(consider,e=>{if(e.code===1)end(1)},{enableHighAccuracy:true,maximumAge:15000,timeout:40000});
-   geo.getCurrentPosition(consider,()=>{},{enableHighAccuracy:false,maximumAge:15000,timeout:12000});
-  }catch(e){end(e.name==='SecurityError'?1:0)}
- })
-}
 async function gps(){
- const xy=await phoneFix();
- if(xy.accuracy>100)throw Error('GPS ± '+Math.ceil(xy.accuracy)+' m · '+mapFixWords[3]);
+ if(!navigator.geolocation||window.isSecureContext===false)throw gpsFailure(0);
+ const p=await new Promise((ok,no)=>{
+  const timer=setTimeout(()=>no(Error('GPS · 20 s · '+gpsMsgs[3]+' (no callback)')),20000);
+  const fail=e=>{
+   clearTimeout(timer);
+   const code=e.name==='SecurityError'?1:([1,2,3].includes(e.code)?e.code:0);
+   no(Error(gpsFailure(code).message+(e.message?' · '+String(e.message).slice(0,180):'')))
+  };
+  try{navigator.geolocation.getCurrentPosition(pos=>{clearTimeout(timer);ok(pos)},fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
+  catch(e){fail(e)}
+ });
+ const c=p?.coords;
+ if(!c||!valid(c.latitude,c.longitude))throw gpsFailure(2);
+ const xy=[c.latitude,c.longitude];
+ const accuracy=Number.isFinite(c.accuracy)&&c.accuracy>=0?Math.ceil(c.accuracy):null;
+ Object.defineProperties(xy,{accuracy:{value:accuracy},time:{value:Date.now()}});
+ window.dispatchEvent(new CustomEvent('grid-map-fix',{detail:p}));
  return xy
+}
+function gpsPrecision(xy){return xy.accuracy===null?'± ? m':'± '+xy.accuracy+' m'}
+function approveGPS(xy){
+ if(xy.accuracy!==null&&xy.accuracy<=100)return true;
+ return confirm('GPS '+gpsPrecision(xy)+' · '+(({ru:'Низкая или неизвестная точность. Показать точку для проверки?',de:'Ungenaue Position. Zur Prüfung anzeigen?',lv:'Neprecīza atrašanās vieta. Parādīt pārbaudei?'})[lang]??'Low or unknown accuracy. Show for review?'))
 }
 function parsePair(raw){let q=String(raw).trim();try{const u=new URL(q);q=u.searchParams.get('q')||u.searchParams.get('query')||u.searchParams.get('destination')||((u.pathname.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)||[]).slice(1).join(', '))}catch{}const m=q.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*(?:;|,\s+|\s+)\s*(-?\d+(?:[.,]\d+)?)\s*$/)||q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);return m?[num(m[1]),num(m[2])]:[]}
 function nav(x,y){window.open('https://www.google.com/maps/dir/?api=1&destination='+x+','+y,'_blank','noopener')}
-if(n!==null){text(mw()[7]);a=input(mw()[10]);b=input(mw()[11]);a.onchange=b.onchange=()=>{locationLoaded=true;coordEpoch++;if(a.value===''&&b.value==='')clearPoint();else if(valid(num(a.value),num(b.value)))point(num(a.value),num(b.value))};preview=document.createElement('img');preview.style.cssText='display:none;max-width:100%;max-height:200px;border-radius:8px';controls.append(preview);const gpsBtn=button(mw()[4]+' · GPS 4',async()=>{if(gpsBusy||coordsBusy)return;gpsBusy=true;gpsBtn.disabled=true;gpsStatus.textContent=mapFixWords[0];const epoch=++coordEpoch;try{
+if(n!==null){text(mw()[7]);a=input(mw()[10]);b=input(mw()[11]);a.onchange=b.onchange=()=>{locationLoaded=true;coordEpoch++;if(a.value===''&&b.value==='')clearPoint();else if(valid(num(a.value),num(b.value)))point(num(a.value),num(b.value))};preview=document.createElement('img');preview.style.cssText='display:none;max-width:100%;max-height:200px;border-radius:8px';controls.append(preview);const gpsBtn=button(mw()[4]+' · GPS Classic',async()=>{if(gpsBusy||coordsBusy)return;gpsBusy=true;gpsBtn.disabled=true;gpsStatus.textContent=mapFixWords[0];const epoch=++coordEpoch;try{
  const xy=await gps();
  if(epoch!==coordEpoch||!host.isConnected)return;
+ if(!approveGPS(xy)){gpsStatus.textContent=hints[0];return}
  pair.value='';
  try{point(...xy)}catch(err){gpsStatus.textContent='MAP-4 · '+gpsMsgs[4];return}
- gpsStatus.textContent='GPS ✓ · '+mapFixWords[1]+Math.ceil(xy.accuracy)+mapFixWords[2]+' '+hints[3]
+ gpsStatus.textContent='GPS ✓ · '+gpsPrecision(xy)+' '+hints[3]
 }catch(e){if(epoch===coordEpoch&&host.isConnected)gpsStatus.textContent=e.message||String(e)}
 finally{gpsBusy=false;gpsBtn.disabled=false}});gpsStatus=document.createElement('p');gpsStatus.setAttribute('aria-live','polite');gpsStatus.style.cssText='font-size:13px;color:#b9e8ff;white-space:pre-wrap';controls.append(gpsStatus);const pair=document.createElement('input');pair.type='text';pair.placeholder=mapFixWords[4];pair.autocomplete='off';controls.append(pair);const hints=({ru:['На месте нажмите «Координаты телефона». Или выберите точку на карте, введите широту и долготу либо вставьте пару чисел ниже.','Применить введённые координаты','Вставьте два числа, например 50.12345, 8.12345. Короткая ссылка Google Maps не содержит координат.','Проверьте метку и нажмите «Сохранить» внизу.'],de:['GPS verwenden, Karte antippen oder Koordinaten eingeben.','Koordinaten übernehmen','Zwei Zahlen eingeben, z. B. 50.12345, 8.12345. Keine Kurzlinks.','Markierung prüfen und unten speichern.'],lv:['Izmantojiet GPS, karti vai ievadiet koordinātas.','Lietot ievadītās koordinātas','Ievadiet divus skaitļus, piem., 50.12345, 8.12345. Bez īsajām saitēm.','Pārbaudiet punktu un saglabājiet.']})[lang]||['Use phone GPS, tap the map or enter coordinates.','Apply entered coordinates','Enter two numbers, e.g. 50.12345, 8.12345. No short links.','Check the marker and save below.'];
 gpsStatus.setAttribute('role','status');gpsStatus.textContent=hints[0];
@@ -638,8 +630,8 @@ async function loadMapPhoto(file,mode,early){if(!file||photoBusy||coordsBusy)ret
 (async()=>{let coords,detail='';if(mode!=='internal'){try{await Promise.race([mapScript('https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js',()=>!!window.exifr),new Promise((_,no)=>setTimeout(()=>no(Error('Timeout')),10000))]);const p=await window.exifr.gps(file);if(p&&valid(p.latitude,p.longitude)){coords=[p.latitude,p.longitude];detail=labels[4]}else detail=labels[1]}catch(e){detail=labels[2]+': '+(e.message||e)}}if(!coords&&(mode==='camera'||mode==='internal')){
  try{
  let xy=await early;
- if(xy?.error)throw xy.error;if(!xy||Date.now()-xy.time>30000)xy=await gps();
- coords=xy;detail=labels[3]+' ± '+Math.ceil(xy.accuracy)+' m';
+ if(xy?.error&&xy.error.message.startsWith('GPS-1'))throw xy.error;if(!xy||xy.error||Date.now()-xy.time>30000)xy=await gps();
+ if(epoch!==coordEpoch||!host.isConnected)return; if(approveGPS(xy))coords=xy;detail=labels[3]+' '+gpsPrecision(xy);
  }catch(e){detail=e.message||mapFixWords[3]}
 }
 if(!host.isConnected||epoch!==coordEpoch)return;
