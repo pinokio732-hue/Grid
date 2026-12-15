@@ -425,6 +425,23 @@ body .gr-points img{max-height:105px!important;justify-self:center;object-fit:co
 body .gr-points button.gr-save,body .gr-rename button[type=submit]{background:#08775f!important;color:white!important;border:1px solid #50ddbb!important}
 body .gr-geo{margin-bottom:calc(95px + env(safe-area-inset-bottom))!important;padding:9px!important}
 </style>
+<style>
+#wp160{box-sizing:border-box;width:min(94vw,460px);max-width:96vw;max-height:88dvh;overflow:auto;background:#091d2d;color:#edfaff;border:1px solid #337089;border-radius:20px;padding:14px;font:14px/1.35 system-ui;text-align:left;overflow-wrap:anywhere}
+#wp160::backdrop{background:#010a15cf}
+#wp160 .wpFlex{display:flex;align-items:center;justify-content:space-between;font-size:18px;gap:8px;margin-bottom:6px}
+#wp160 .wpFlex button,#wp160 .wpFlex select{width:44px!important;height:44px!important;min-height:44px!important;padding:0!important;margin:0!important;font-size:23px!important;border-radius:12px!important;background:#14384e!important;color:#cff7ff!important;border:1px solid #30637c!important}
+#wp160 .wpFlex select{flex:1;min-width:0;font-size:15px!important;padding:0 6px!important}
+#wp160 .wpNote{color:#bbd4e5;font-size:12px;margin:9px 0}
+#wp160 .wpHero{border-radius:16px;background:linear-gradient(115deg,#075962,#12394e);border:1px solid #30b7b8;padding:14px}
+#wp160 .wpHero strong{display:block;color:#78ffdb;font-size:clamp(28px,8vw,40px);font-variant-numeric:tabular-nums}
+#wp160 .wpLine{display:grid;grid-template-columns:52px 1fr 76px;align-items:center;gap:6px;padding:7px 5px;border-bottom:1px solid #ffffff17;font-size:13px;font-variant-numeric:tabular-nums}
+#wp160 .wpLine>span{text-align:right}
+#wp160 .wpLine i{display:block;background:#60c4ed;border-radius:4px;height:4px;margin-top:3px}
+#wp160 .wpFocus{background:#074447;color:#86ffe3;border-radius:9px}
+#wp160 .wpFocus i{background:#69ffce}
+#wp160 a{display:block;color:#85e6ff;margin-top:14px}
+#wp160 h3{font-size:15px;margin:18px 0 6px}
+</style>
 </head>
 <body>
 <canvas id="grid-live-bg" aria-hidden="true"></canvas>
@@ -1390,7 +1407,7 @@ function gridJobCompletionLabel(j){
 function list(n=null,nc=false,q='',part=null){
  const scroll=window.scrollY;clear();btn('← '+t(5),()=>show(n!==null?(nc?()=>list(n):part!==null?()=>list(n):turbines):home));
  let turbineActions=null;
- if(n!==null&&!nc){turbineActions=engineeringDiagram(n,part);turbineActions.append(btn("📍 "+mw()[1],()=>show(()=>mapPanel(n))));}
+ if(n!==null&&!nc){turbineActions=engineeringDiagram(n,part);turbineActions.append(btn("📍 "+mw()[1],()=>show(()=>mapPanel(n))));turbineActions.append(btn('🌬 '+wpText()[0]+' · 160 m',()=>wpOpen(n)));}
  if(part!==null)text((visualLabels[lang]||visualLabels.en)[part]);
  if(!nc){const count=jobs.filter(j=>j.nc&&(n===null||j.turbine===n)).length;const ncButton=btn('📁 '+t(3)+' ('+count+')',()=>show(()=>list(n,true)),'nc');if(turbineActions)turbineActions.append(ncButton);}
  text(({ru:'Удерживай работу 0,7 сек. для выполнения или отмены',en:'Hold a job for 0.7 sec to complete or undo it',de:'Aufgabe 0,7 Sek. halten zum Erledigen oder Rückgängigmachen',lv:'Turi darbu 0,7 sek., lai atzīmētu vai atceltu izpildi'})[lang]);
@@ -1618,8 +1635,96 @@ function gridWeatherFX(d){
 function gridHeaderLabels(){const a=({ru:['Компас','Высота','Погода','Ветер','Порывы'],en:['Compass','Altitude','Weather','Wind','Gusts'],de:['Kompass','Höhe','Wetter','Wind','Böen'],lv:['Kompass','Augstums','Laiks','Vējš','Brāzmas']})[lang]||['Compass','Altitude','Weather','Wind','Gusts'];['grid-compass','grid-altimeter','weather'].forEach((id,i)=>document.getElementById(id).dataset.caption=a[i]);return a}
 function gridHeaderWeather(d){gridHeroWeather(d);const a=gridHeaderLabels(),w=document.getElementById('weather');w.replaceChildren();const t=document.createElement('span');t.className='gh-temp';t.textContent=d?d.temperature_2m+' °C':'— °C';w.append(t);for(const [label,value] of [[a[3],d?.wind_speed_10m],[a[4],d?.wind_gusts_10m]]){const e=document.createElement('span');e.className='gh-wind';e.textContent=label+': '+(value==null?'—':Number(value).toFixed(1))+' m/s';w.append(e)}}
 function weather(){gridHeaderLabels();if(weatherBusy)return;const w=document.getElementById('weather');if(!navigator.geolocation){weatherError=true;return}weatherBusy=true;navigator.geolocation.getCurrentPosition(async p=>{try{const q=new URLSearchParams({latitude:p.coords.latitude.toFixed(3),longitude:p.coords.longitude.toFixed(3),current:'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,is_day',hourly:'temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation_probability',wind_speed_unit:'ms',timezone:'auto',forecast_days:'8',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset'});const r=await fetch('https://api.open-meteo.com/v1/forecast?'+q);if(!r.ok)throw Error();weatherData=await r.json();gridSkyRemember(weatherData);weatherError=false;const d=weatherData.current;gridWeatherFX(d);gridHeaderWeather(d)}catch(e){gridWeatherFX(null);weatherError=true;gridHeaderWeather(null)}finally{weatherBusy=false;if(view===weatherMenu)weatherMenu()}},()=>{weatherBusy=false;gridWeatherFX(null);weatherError=true;gridHeaderWeather(null);if(view===weatherMenu)weatherMenu()},{timeout:15000,maximumAge:600000})}
+const wpText=()=>({
+ru:['Ветер по высоте','GPS телефона','Обновить','Высота над землёй','Откуда дует','Прогноз на 12 часов','Расчёт по уровням 120 и 180 м. Метеомодель, не показания датчика турбины. Для решений о безопасности используйте измерения на объекте.','У турбины нет сохранённых координат','Проверьте доступ к GPS','Нет свежих данных. Повторите запрос.','Время телефона','Загрузка…','Закрыть'],
+de:['Windprofil','Telefon-GPS','Aktualisieren','Über Grund','Wind aus','12-Stunden-Prognose','Aus 120 und 180 m berechnet. Wettermodell, keine Sensordaten. Für Sicherheitsentscheidungen vor Ort messen.','Keine Koordinaten gespeichert','GPS prüfen','Keine aktuellen Daten. Erneut versuchen.','Ortszeit des Geräts','Lädt…','Schließen'],
+lv:['Vējš dažādos augstumos','Tālruņa GPS','Atjaunot','Virs zemes','Vējš no','12 stundu prognoze','Aprēķins no 120 un 180 m. Modelis, nevis turbīnas sensors. Drošībai izmantojiet mērījumus objektā.','Nav saglabātu koordinātu','Pārbaudiet GPS','Nav aktuālu datu. Mēģiniet vēlreiz.','Tālruņa laiks','Ielādē…','Aizvērt']
+})[lang]||['Wind profile','Phone GPS','Refresh','Above ground','Wind from','12-hour forecast','Estimated from 120 and 180 m. Weather model, not turbine sensor data. Use on-site measurements for safety decisions.','No saved coordinates','Check GPS access','No recent data. Retry.','Device time','Loading…','Close'];
+function wpLevel(data,h,i){
+ const val=k=>i===undefined?data?.[k]:data?.[k]?.[i];
+ if(h===160){
+  const a=wpLevel(data,120,i),b=wpLevel(data,180,i);
+  if(!a||!b)return null;
+  const x=(a.x+2*b.x)/3,y=(a.y+2*b.y)/3,v=Math.hypot(x,y);
+  return {v,d:v<0.05?null:(Math.atan2(x,y)*180/Math.PI+360)%360};
+ }
+ const v=val('wind_speed_'+h+'m'),d=val('wind_direction_'+h+'m');
+ if(!Number.isFinite(v)||v<0||(v>0&&(!Number.isFinite(d)||d<0||d>360)))return null;
+ const r=(d||0)*Math.PI/180;
+ return {v,d:v<0.05?null:d,x:v*Math.sin(r),y:v*Math.cos(r)}
+}
+function wpOpen(initial=null){
+ if(document.getElementById('wp160'))return;
+ const w=wpText(),dlg=document.createElement('dialog');dlg.id='wp160';
+ function add(tag,txt,parent=dlg,cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=txt;parent.append(e);return e}
+ const head=add('div','',dlg,'wpFlex');add('strong',w[0],head);const close=add('button','×',head);close.setAttribute('aria-label',w[12]);close.onclick=()=>dlg.close();
+ const tools=add('div','',dlg,'wpFlex'),sel=add('select','',tools);sel.setAttribute('aria-label',w[1]);sel.add(new Option(w[1],''));
+ const names=[...new Set(jobs.map(j=>j.turbine).filter(Boolean))].sort((a,b)=>a.localeCompare(b,lang,{numeric:true}));
+ if(initial&&!names.includes(initial))names.unshift(initial);
+ for(const n of names)sel.add(new Option(n,n));sel.value=initial||'';
+ const refresh=add('button','↻',tools);refresh.title=w[2];refresh.setAttribute('aria-label',w[2]);
+ const status=add('div','',dlg,'wpNote');status.setAttribute('role','status');
+ const body=add('section','');const foot=add('a','Open-Meteo ↗');foot.href='https://open-meteo.com/';foot.target='_blank';foot.rel='noopener';
+ const fmt=v=>v?v.v.toFixed(1)+' m/s':'—';
+ const dir=v=>v?.d==null?'—':['N','NE','E','SE','S','SW','W','NW'][Math.round(v.d/45)%8]+' '+Math.round(v.d)%360+'°';
+ const time=t=>new Date(t*1000).toLocaleTimeString(lang,{hour:'2-digit',minute:'2-digit',hour12:false});
+ function draw(data){
+  const c=data.current,h=data.hourly,main=wpLevel(c,160);
+  const hero=add('div','',body,'wpHero');add('b','160 m · '+w[3],hero);add('strong',(main?'≈ ':'')+fmt(main),hero);add('span',w[4]+'   '+dir(main),hero);
+  add('p','≈ '+w[6],body,'wpNote');
+  const levels=[10,80,120,160,180],values=levels.map(l=>wpLevel(c,l)),max=Math.max(1,...values.map(v=>v?.v||0));
+  const row=(t,v,highlight=false,limit=max)=>{
+   const el=add('div','',body,'wpLine'+(highlight?' wpFocus':''));
+   add('b',t,el);const cell=add('div','',el);add('span',(highlight&&v?'≈ ':'')+fmt(v),cell);
+   const bar=add('i','',cell);bar.style.width=(100*(v?.v||0)/limit)+'%';add('span',dir(v),el)
+  };
+  levels.forEach((l,i)=>row(l+' m',values[i],l===160));
+  add('h3',w[5]+' · ≈ 160 m',body);
+  const forecast=(h?.time||[]).map((t,i)=>[t,wpLevel(h,160,i)]).filter(([t])=>t>c.time&&t*1000>Date.now()).slice(0,12);
+  const peak=Math.max(1,...forecast.map(([t,v])=>v?.v||0));
+  for(const [t,v] of forecast)row(time(t),v,false,peak);
+  if(!forecast.length)add('p','—',body)
+ }
+ let version=0,controller,expiry;
+ async function load(){
+  const id=++version;controller?.abort();clearTimeout(expiry);body.replaceChildren();status.textContent=w[11];
+  const target=sel.value,ctrl=controller=new AbortController();let phase=target?7:8,timer;
+  try{
+   let lat,lon;
+   if(target){
+    const docSnap=await Promise.race([getDocFromServer(doc(db,'turbineLocations',mapId(target))),new Promise((_,no)=>timer=setTimeout(no,15000))]);
+    clearTimeout(timer);({lat,lon}=docSnap.data()||{});
+   }else{
+    const p=await new Promise((ok,no)=>navigator.geolocation?.getCurrentPosition(ok,no,{enableHighAccuracy:false,maximumAge:120000,timeout:15000})||(!navigator.geolocation&&no()));
+    lat=p.coords.latitude;lon=p.coords.longitude
+   }
+   if(id!==version)return;
+   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error();
+   phase=9;
+   const fields=levels=>levels.flatMap(k=>['wind_speed_'+k+'m','wind_direction_'+k+'m']).join(',');
+   const q=new URLSearchParams({latitude:lat.toFixed(3),longitude:lon.toFixed(3),current:fields([10,80,120,180]),hourly:fields([120,180]),forecast_hours:13,wind_speed_unit:'ms',timeformat:'unixtime'});
+   timer=setTimeout(()=>ctrl.abort(),18000);
+   const res=await fetch('https://api.open-meteo.com/v1/forecast?'+q,{signal:ctrl.signal,cache:'no-store'});
+   if(!res.ok)throw Error();
+   const data=await res.json(),t=data.current?.time,age=Date.now()-t*1000;
+   if(id!==version)return;
+   if(!Number.isFinite(t)||age>1800000||age< -60000)throw Error();
+   status.textContent=(target||w[1])+' · '+time(t)+' · '+w[10];draw(data);
+   expiry=setTimeout(()=>{if(id===version){body.replaceChildren();status.textContent=w[9]}},1800000-age)
+  }catch(e){if(id===version){body.replaceChildren();status.textContent=e?.code==='permission-denied'?'Firebase · permission-denied':w[phase]}}
+  finally{clearTimeout(timer)}
+ }
+ sel.onchange=refresh.onclick=()=>load();
+ document.body.append(dlg);dlg.showModal();load();
+ const tick=setInterval(()=>{if(!document.hidden)load()},600000);
+ const resume=()=>{if(!document.hidden)load()};document.addEventListener('visibilitychange',resume);
+ dlg.onclose=()=>{version++;controller?.abort();clearInterval(tick);clearTimeout(expiry);document.removeEventListener('visibilitychange',resume);dlg.remove()}
+}
+document.addEventListener('click',e=>{if(ready&&e.target.closest?.('#grid-compact-wind')){e.stopPropagation();wpOpen()}},true);
+
 function weatherMenu(){
- clear();back();const l=nw(), page=document.createElement('section');page.className='gw-page';screen.append(page);
+ clear();back();btn("🌬 "+wpText()[0]+" · 160 m",()=>wpOpen());
+ const l=nw(), page=document.createElement('section');page.className='gw-page';screen.append(page);
  const make=(tag,cls,txt,parent=page)=>{const e=document.createElement(tag);e.className=cls;if(txt!=null)e.textContent=txt;parent.append(e);return e};
  const paths={sun:'<circle cx="24" cy="24" r="10" fill="#ffda75" stroke="#ffda75"/><path d="M24 2v7m0 30v7M2 24h7m30 0h7M8 8l5 5m22 22 5 5M8 40l5-5m22-22 5-5" stroke="#ffda75"/>',night:'<path d="M33 5a20 20 0 1 0 10 29A21 21 0 0 1 33 5Z" fill="#e6eaff" stroke="none"/>',cloud:'<path d="M12 35a10 10 0 1 1 2-20 13 13 0 0 1 25 6 7 7 0 0 1-1 14Z" fill="#d5e7f4" stroke="#fff"/>',wind:'<path d="M3 15h28c12 0 12-13 3-13M3 25h38c9 0 9 13 0 13M3 35h18"/>',drop:'<path d="M24 4C17 16 10 23 10 31a14 14 0 0 0 28 0C38 23 31 16 24 4Z"/>',direction:'<circle cx="24" cy="24" r="20"/><path d="m24 7 9 26-9-5-9 5Z" fill="currentColor"/>',fog:'<path d="M5 12h38M10 24h28M5 36h38"/>',snow:'<path d="M24 3v42M6 13l36 22M6 35l36-22M17 7l7 7 7-7m-14 34 7-7 7 7"/>',rain:'<path d="M10 28a9 9 0 1 1 4-17 12 12 0 0 1 24 5 6 6 0 0 1 0 12Z" fill="#d5e7f4"/><path d="m13 34-3 8m14-8-3 8m14-8-3 8" stroke="#8edcff"/>',storm:'<path d="M10 26a9 9 0 1 1 4-17 12 12 0 0 1 24 5 6 6 0 0 1 0 12Z" fill="#c3d3e2"/><path d="m26 25-9 12h9l-3 10 13-16H25Z" fill="#ffd76b" stroke="none"/>'};
  const icon=(k)=>'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[k]+'</svg>';
