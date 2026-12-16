@@ -869,14 +869,15 @@ if(n===null)for(const name of names)button(name+' · '+mw()[1],()=>show(()=>mapP
 
 const myAppsWords={ru:['МОИ ПРИЛОЖЕНИЯ','Добавить','Название','Ссылка запуска приложения или HTTPS','Иконка (эмодзи)','Сохранить','Отмена','Редактировать','Удалить','Удалить ярлык?','Добавь ссылку, поддерживаемую приложением. Браузер не видит установленные программы.','Некорректная ссылка','Не удалось сохранить','Удерживай иконку для редактирования'],en:['MY APPS','Add app','Name','App launch link or HTTPS','Icon (emoji)','Save','Cancel','Edit','Delete','Delete shortcut?','Add a supported app link. Browsers cannot list installed apps.','Invalid link','Could not save','Hold an icon to edit'],de:['MEINE APPS','App hinzufügen','Name','App-Link oder HTTPS','Symbol (Emoji)','Speichern','Abbrechen','Bearbeiten','Löschen','Verknüpfung löschen?','Unterstützten App-Link eingeben. Browser können installierte Apps nicht auflisten.','Ungültiger Link','Speichern fehlgeschlagen','Symbol zum Bearbeiten halten'],lv:['MANAS LIETOTNES','Pievienot','Nosaukums','Lietotnes saite vai HTTPS','Ikona (emocijzīme)','Saglabāt','Atcelt','Labot','Dzēst','Dzēst saīsni?','Ievadi atbalstītu lietotnes saiti. Pārlūks nevar uzskaitīt instalētās lietotnes.','Nederīga saite','Neizdevās saglabāt','Turi ikonu, lai labotu']};
 function openHartinger(){
- const url='https://app.wrkbeat.com/';
+ const url='https://pinokio732-hue.github.io/Grid/hartinger.html';
  const link=document.createElement('a');
  link.href=url;
  link.rel='noopener noreferrer';
  link.target='_blank';
  const ua=navigator.userAgent;
- if(/Android/i.test(ua)&&!/(; wv\)|Version\/4\.0.*Chrome)/i.test(ua)){
-   link.href='intent://app.wrkbeat.com/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(url)+';end';
+ const chrome=/Chrome\//.test(ua)&&!/(EdgA|SamsungBrowser|OPR|MiuiBrowser)/.test(ua);
+ if(/Android/i.test(ua)&&!chrome&&!/; wv\)/.test(ua)){
+   link.href='intent://pinokio732-hue.github.io/Grid/hartinger.html#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(url)+';end';
    link.target='_self';
  }
  document.body.append(link);

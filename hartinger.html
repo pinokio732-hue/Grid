@@ -1,0 +1,11 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>GRID · Hartinger</title>
+<style>body{background:#071d2c;color:white;text-align:center;font:17px system-ui;margin:18vh auto;padding:18px;max-width:380px}a,button{display:block;box-sizing:border-box;width:100%;margin:16px auto;padding:14px;background:#ae1032;border:0;border-radius:14px;color:white;font:inherit;text-decoration:none}button{background:#135071}</style>
+<h2>HARTINGER</h2><p id="msg">Открываем WRKbeat…</p>
+<a href="https://app.wrkbeat.com/ui/?" id="portal">WRKbeat ↗</a>
+<button id="copy">https://app.wrkbeat.com/</button>
+<script>
+const msg=document.getElementById('msg'),copy=document.getElementById('copy');
+const timer=setTimeout(()=>location.replace(document.getElementById('portal').href),650);
+copy.onclick=async()=>{clearTimeout(timer);try{await navigator.clipboard.writeText('https://app.wrkbeat.com/');msg.textContent='✓ Вставь адрес в Chrome'}catch{prompt('Chrome','https://app.wrkbeat.com/')}};
+setTimeout(()=>{msg.textContent='Если переход не сработал, скопируй адрес нижней кнопкой и вставь в Chrome.'},3000)
+</script></html>
