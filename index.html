@@ -868,47 +868,19 @@ if(n===null)for(const name of names)button(name+' · '+mw()[1],()=>show(()=>mapP
 }
 
 const myAppsWords={ru:['МОИ ПРИЛОЖЕНИЯ','Добавить','Название','Ссылка запуска приложения или HTTPS','Иконка (эмодзи)','Сохранить','Отмена','Редактировать','Удалить','Удалить ярлык?','Добавь ссылку, поддерживаемую приложением. Браузер не видит установленные программы.','Некорректная ссылка','Не удалось сохранить','Удерживай иконку для редактирования'],en:['MY APPS','Add app','Name','App launch link or HTTPS','Icon (emoji)','Save','Cancel','Edit','Delete','Delete shortcut?','Add a supported app link. Browsers cannot list installed apps.','Invalid link','Could not save','Hold an icon to edit'],de:['MEINE APPS','App hinzufügen','Name','App-Link oder HTTPS','Symbol (Emoji)','Speichern','Abbrechen','Bearbeiten','Löschen','Verknüpfung löschen?','Unterstützten App-Link eingeben. Browser können installierte Apps nicht auflisten.','Ungültiger Link','Speichern fehlgeschlagen','Symbol zum Bearbeiten halten'],lv:['MANAS LIETOTNES','Pievienot','Nosaukums','Lietotnes saite vai HTTPS','Ikona (emocijzīme)','Saglabāt','Atcelt','Labot','Dzēst','Dzēst saīsni?','Ievadi atbalstītu lietotnes saiti. Pārlūks nevar uzskaitīt instalētās lietotnes.','Nederīga saite','Neizdevās saglabāt','Turi ikonu, lai labotu']};
-function hartingerMenu(){
- clear();back();
+function openHartinger(){
  const url='https://app.wrkbeat.com/';
- const key='hartingerLang:'+user?.uid;
- let i=({ru:1,en:2,lv:3,de:2})[lang]||2;
- try{const n=Number(localStorage.getItem(key));if([1,2,3].includes(n))i=n}catch{}
- const box=document.createElement('section');screen.append(box);
- box.style.cssText='max-width:480px;margin:auto;padding:12px 4px 120px;text-align:left;color:#ecfaff';
- const add=(tag,label,style='')=>{const el=document.createElement(tag);el.textContent=label;el.style.cssText=style;box.append(el);return el};
- add('h2','HARTINGER','letter-spacing:2px;margin:6px 0 16px');
- const link=add('a','','display:block;text-align:center;background:#b61032;color:white;font-weight:bold;border-radius:14px;padding:15px;text-decoration:none');
- link.href=url;link.target='_blank';link.rel='noopener noreferrer';
- const copy=add('button',url,'width:100%;margin:8px 0;min-height:44px;font-size:15px');
- copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);copy.textContent='✓ '+url}catch{prompt('HARTINGER',url)}};
- const tab=add('div','','display:flex;gap:8px');
- const note=add('p','','font-size:14px;line-height:1.45;color:#c2dfe9;text-align:left');
- const list=add('div','');
- const rows=[
- ['Ihr mobiles Cockpit','Главная','Dashboard','Sākumlapa'],
- ['Änderung des PINs notwendig','Нужно сменить PIN','PIN change required','Jāmaina PIN kods'],
- ['Neue Terminanfrage','Запросить встречу','Request an appointment','Pieteikt tikšanos'],
- ['Überstundenantrag','Заявка на сверхурочные','Overtime request','Virsstundu pieteikums'],
- ['Neuer Stundenzettel','Новый табель','New timesheet','Jauna darba laika uzskaites lapa'],
- ['Monatliche Übersicht','Обзор за месяц','Monthly overview','Mēneša pārskats'],
- ['Mobiler Check-In: Abgemeldet','Смена не открыта','Checked out','Darbs nav uzsākts'],
- ['Übersicht Stempelzeiten','Отметки прихода и ухода','Clock-in and clock-out times','Ierašanās un aiziešanas laiki'],
- ['Urlaub','Отпуск','Leave','Atvaļinājums'],
- ['Neuer Urlaubsantrag','Подать заявку на отпуск','Request leave','Pieteikt atvaļinājumu'],
- ['Urlaubsanträge','Заявки на отпуск','Leave requests','Atvaļinājuma pieteikumi'],
- ['Neue Krankmeldung','Сообщить о болезни','Report sickness','Paziņot par slimību'],
- ['Zeiten','Рабочее время','Working hours','Darba laiks'],
- ['Anfragen','Заявки','Requests','Pieteikumi']];
- const tabs=['RU','EN','LV'].map((l,k)=>{const b=document.createElement('button');b.textContent=l;b.style.cssText='flex:1;min-width:0;min-height:44px';tab.append(b);b.onclick=()=>{i=k+1;try{localStorage.setItem(key,String(i))}catch{}render()};return b});
- function render(){
- tabs.forEach((b,k)=>{b.style.background=i===k+1?'#057484':'#102938';b.setAttribute('aria-pressed',String(i===k+1))});
- link.textContent=['','Открыть WRKbeat ↗','Open WRKbeat ↗','Atvērt WRKbeat ↗'][i];
- note.textContent=['','Нажми на адрес, чтобы скопировать его в Chrome. На личном телефоне сохрани пароль при входе. На общем устройстве проверь имя и выйди после работы. Ниже перевод меню.','Tap the address to copy it for Chrome. Save the password on your own phone only. On shared devices check the name and sign out after work. Menu translations below.','Pieskaries adresei, lai to kopētu pārlūkam Chrome. Saglabā paroli tikai savā tālrunī. Koplietotā ierīcē pārbaudi vārdu un pēc darba izraksties. Zemāk ir izvēlnes tulkojums.'][i];
- list.replaceChildren();
- for(const row of rows){const d=document.createElement('div');d.style.cssText='padding:10px 0;border-top:1px solid #ffffff25;overflow-wrap:anywhere';d.textContent=row[0];const t=document.createElement('strong');t.style.cssText='display:block;color:#70e7ef;margin-top:3px';t.textContent=row[i];d.append(t);list.append(d)}
+ const link=document.createElement('a');
+ link.href=url;
+ link.rel='noopener noreferrer';
+ link.target='_blank';
+ const ua=navigator.userAgent;
+ if(/Android/i.test(ua)&&!/(; wv\)|Version\/4\.0.*Chrome)/i.test(ua)){
+   link.href='intent://app.wrkbeat.com/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(url)+';end';
+   link.target='_self';
  }
- render()
+ document.body.append(link);
+ try{link.click()}finally{link.remove()}
 }
 
 function myAppsMenu(){
@@ -1315,8 +1287,8 @@ function home(){
   chatButton=tile("chat",cw()[0],()=>show(teamChat));menuIcons.teamRadio=menuIcons.radio;tile("teamRadio","📻 TEAM RADIO",()=>window.gridTeamRadio());startChatWatch();
   menuIcons.apps='<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>';
   menuIcons.hartinger='<path d="M6 3v18M18 3v18M6 12h12"/>';
-  gridDashboardArt.hartinger='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 110"><rect x="17" y="12" width="126" height="86" rx="20" fill="#bc1033"/><path stroke="white" stroke-width="12" d="M65 27L53 83M107 27L95 83M59 55H101"/></svg>');
-  tile("hartinger","HARTINGER",()=>show(hartingerMenu)).style.fontSize="clamp(10px,2.7vw,14px)";
+  gridDashboardArt.hartinger='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 100"><path fill="#bf002b" d="M3 24H167V66L149 82H3Z"/><path fill="#85001e" d="M149 82V66H167Z"/><text x="84" y="61" fill="white" text-anchor="middle" font-family="Arial,sans-serif" font-weight="900" font-style="italic" font-size="31" textLength="144" lengthAdjust="spacingAndGlyphs">Hartinger</text></svg>');
+  tile("hartinger","HARTINGER",openHartinger,'',true).querySelector('.grid-menu-label').style.setProperty('font-size','clamp(9px,2.55vw,14px)','important');
   tile("apps",(myAppsWords[lang]||myAppsWords.ru)[0],()=>show(myAppsMenu));
   menuIcons.sound='<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>';
   tile("sound",(soundWords[lang]||soundWords.ru)[0],()=>show(gridSoundMenu));
